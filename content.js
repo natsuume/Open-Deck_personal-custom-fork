@@ -4753,7 +4753,7 @@ function run(settings){
     function is_column_reload_path(path_name){
         return ['/home', '/search'].includes(path_name) || path_name.startsWith('/i/lists');
     }
-    //X の更新関数 (onRefresh) があると分かっているタイムラインのパスかどうか (/home・/search・リストのタイムライン /i/lists/<リスト ID>)
+    //X の更新関数 (ヘルパーが探す onRefresh / fetchTop) があると分かっているタイムラインのパスかどうか (/home・/search・リストのタイムライン /i/lists/<リスト ID>)
     //is_column_reload_path のうちタイムラインを表示するページに限る。カラムバーの更新ボタンが更新関数で更新するか、自動更新を force_top で行うか、保留の印を付けるかの判定に使う
     //(リストのメンバー一覧などのサブページは更新関数があるか分からないため、更新ボタンでは読み込み直し、自動更新では先頭へ戻さない)
     function is_column_timeline_path(path_name){
@@ -4761,7 +4761,7 @@ function run(settings){
         const list_match = path_name.match(/^\/i\/lists\/([^\/]+)$/);
         return list_match !== null && is_valid_list_id(list_match[1]);
     }
-    //タイムラインを更新する (自動更新 1 回分の処理。カラムバーの更新ボタンからも呼ぶ)。更新は OpdExtAutoReload の Reload (X の onRefresh を呼ぶ) で行う
+    //タイムラインを更新する (自動更新 1 回分の処理。カラムバーの更新ボタンからも呼ぶ)。更新は OpdExtAutoReload の Reload (ヘルパーが X の更新関数を呼ぶ) で行う
     //options は {keep_top, force_top} (どちらも boolean)。force_top が true ならヘルパーが更新の前に先頭へ戻して更新後も先頭に保ち (keep_top より優先)、
     //そうでなく keep_top が true なら、更新前に先頭にいたときだけヘルパーが更新直後に先頭保持を始める
     //iframe の load 前などでヘルパーがまだ無いときはヘルパーへ送らない (最終更新時刻の記録は行う)。更新の前後のスクロール位置に手を入れるのはヘルパーだけで、content script 側からはスクロールしない
@@ -5341,7 +5341,7 @@ function main_dsp(react_root){
 //    カラム幅を書くのと同じ関数で反映するため、全体設定の適用で apply_column_dom_state が呼び直されても折りたたみ表示は崩れない。
 
 //===== 自動更新 (auto reload) =====
-//home / explore カラムの iframe が表示しているタイムライン (/home・/search・/i/lists 配下) を、実効 auto_reload_time ごとに X の更新関数 (onRefresh) で更新する。
+//home / explore カラムの iframe が表示しているタイムライン (/home・/search・/i/lists 配下) を、実効 auto_reload_time ごとに X の更新関数 (旧 DOM は onRefresh、新 DOM はタイムラインの操作の fetchTop) で更新する。
 //更新関数の探索と呼び出し、更新後の先頭保持は iframe の page world で動く extensions/auto_reload_helper.js が担い、
 //content script 側 (extensions/auto_reload.js の OpdExtAutoReload) は iframe の load ごとにヘルパーを注入し、CustomEvent でヘルパーへ指示を送る。
 //

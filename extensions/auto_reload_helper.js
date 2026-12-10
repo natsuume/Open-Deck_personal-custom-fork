@@ -5,14 +5,23 @@
 //  'opd_column_reload'       {token, keep_top, force_top}  タイムラインを更新する。force_top が true なら更新の前に先頭へスクロールし、更新直後に強制先頭保持を始める (下記)。
 //                                                         force_top が true でなく keep_top が true なら、更新前に先頭にいたときだけ先頭保持を始める (下記)
 //
-//更新関数の探索 (reload_func):
-//  div[data-testid="primaryColumn"] 内の section[role="region"] を先に、続けて document 内の残りの section[role="region"] を、それぞれ文書順に候補として並べ、
-//  候補の Fiber から親方向へ辿って onRefresh を持つ props が最初に取れた候補を使う (候補の要素があっても onRefresh が取れなければ次の候補へ進む)。
-//  どの候補からも取れなければ更新せず console.warn を 1 回出す (次に取れるまで繰り返さない)。
+//更新関数の探索 (reload_func): 次の 2 つを順に試し、最初に取れた更新関数を呼ぶ
+//  1. 旧 DOM (data-testid を持つ React Native Web 構成) の onRefresh:
+//     div[data-testid="primaryColumn"] 内の section[role="region"] を先に、続けて document 内の残りの section[role="region"] を、それぞれ文書順に候補として並べ、
+//     候補の Fiber から親方向へ辿って onRefresh を持つ props が最初に取れた候補を使い、onRefresh() を呼ぶ (候補の要素があっても onRefresh が取れなければ次の候補へ進む)。
+//  2. 新 DOM (data-testid をほとんど持たない Tailwind 構成。2026-12 時点) のタイムラインの操作:
+//     新 DOM のタイムラインは section[aria-labelledby] で、その section を描画するコンポーネントが、タイムライン本体が公開する操作 (fetchTop・refreshOrGoTop など) を
+//     ref に保持している (ページから渡された ref オブジェクトの current、またはコンポーネント自身の ref の current.api)。onRefresh は section の下のプル更新用の部品にしか無く、デスクトップでは描画されないことがある。
+//     main 内の section[aria-labelledby] を、描画されているもの (getClientRects が空でない) を先に、続けて残りを、それぞれ文書順に候補として並べ、
+//     候補の Fiber から親方向へ TIMELINE_API_MAX_HOP 段まで辿り、props の api の current か、hook の ref の current (操作そのもの、またはその api) から
+//     fetchTop を持つ操作が最初に取れた候補を使い、fetchTop() を呼ぶ (先頭側の新着を取得し、X がポーリングで取得して保留している新着も表示する)。
+//     refreshOrGoTop() は、X の判定で先頭にいないときは取得せずに先頭へスクロールするだけなので使わない (更新の直前に先頭へ戻しても、X の判定は scroll イベントまで更新されない)。
+//     サイドバーのトレンド欄も同じ形の操作を持つが、main の外 (aside) にあるため候補にしない。
+//  どちらからも取れなければ更新せず console.warn を 1 回出す (次に取れるまで繰り返さない)。
 //
 //先頭保持 (keep_top):
 //  開始条件: keep_top が true で、更新関数を呼ぶ直前の window.scrollY が 1 以下で、更新関数を取得して呼べた (更新関数が無い・呼び出しが例外のときは始めない)
-//  保持中: window の scroll で scrollY が 0 より大きくなったとき、直前 KEEP_TOP_MUTATION_WINDOW_MS 以内にタイムライン側 (div[data-testid="primaryColumn"]、無ければ document 全体) の childList の変化 (新着の挿入) があれば
+//  保持中: window の scroll で scrollY が 0 より大きくなったとき、直前 KEEP_TOP_MUTATION_WINDOW_MS 以内にタイムライン側 (旧 DOM は div[data-testid="primaryColumn"]、新 DOM は main、どちらも無ければ document 全体) の childList の変化 (新着の挿入) があれば
 //          新着挿入に伴う位置合わせと見なして scrollTo({top:0, behavior:"instant"}) で先頭へ戻す (開始から同じ時間内の scroll も更新関数自身による位置変更と見なして戻す)。
 //          どちらでもなければユーザ操作によるスクロール (スクロールバーのドラッグ等) と見なして保持を終える
 //  終了条件: 開始から KEEP_TOP_WATCH_MS 経過 / 戻した回数が KEEP_TOP_MAX_CORRECTIONS に達した / ユーザ操作 (wheel・touchstart・pointerdown・mousedown・keydown を capture で検知、または上記の DOM 変化を伴わない scroll) があった
@@ -36,6 +45,9 @@
     //強制先頭保持を打ち切るまでの監視時間 (ms) と、先頭へ戻す回数の上限
     const FORCE_TOP_WATCH_MS = 15000;
     const FORCE_TOP_MAX_CORRECTIONS = 30;
+    //新 DOM でタイムラインの操作を探すときに、候補の section の Fiber から親方向へ辿る段数の上限と、1 つの Fiber で調べる hook の数の上限
+    const TIMELINE_API_MAX_HOP = 5;
+    const TIMELINE_API_MAX_HOOKS = 100;
     let opd_reload_token = null;
     let isFocusDisabled = false;
     
@@ -102,24 +114,78 @@
         }
         return null;
     }
+    //新 DOM の更新対象の候補を返す: main 内の section[aria-labelledby] のうち、描画されているもの (getClientRects が空でない) を先に、続けて残りを、それぞれ文書順で並べる
+    //(表示していないタイムラインが DOM に残っている場合に、表示中のものを先に試すため)
+    function get_timeline_section_candidates(){
+        const sections = [...document.querySelectorAll('main section[aria-labelledby]')];
+        const is_rendered = (section) => section.getClientRects().length > 0;
+        return [...sections.filter(is_rendered), ...sections.filter((section) => !is_rendered(section))];
+    }
+    //値がタイムラインの操作 (新 DOM のタイムライン本体が公開する、fetchTop を持つオブジェクト) かどうか
+    function is_timeline_api(value){
+        return value !== null && typeof value === 'object' && typeof value.fetchTop === 'function';
+    }
+    //fiber が保持しているタイムラインの操作を返す (無ければ null)。
+    //props の api が ref オブジェクトならその current を見て、続けて hook を先頭から TIMELINE_API_MAX_HOOKS 個まで順に見て、
+    //ref ({current}) の current が操作そのもの、またはその api が操作であるものを探す (hook の並び順には依存しない)
+    function read_timeline_api(fiber){
+        const prop_api_value = fiber.memoizedProps?.api?.current;
+        if (is_timeline_api(prop_api_value)) return prop_api_value;
+        let hook = fiber.memoizedState;
+        for (let index = 0; index < TIMELINE_API_MAX_HOOKS && hook !== null && typeof hook === 'object' && 'next' in hook; index++) {
+            const ref_value = hook.memoizedState?.current;
+            if (is_timeline_api(ref_value)) return ref_value;
+            if (is_timeline_api(ref_value?.api)) return ref_value.api;
+            hook = hook.next;
+        }
+        return null;
+    }
+    //要素の Fiber から親方向 (return) へ最大 max_hop 段たどり、タイムラインの操作が最初に取れたものを返す (無ければ null)。
+    //get_on_refresh_props と同じく、訪れる fiber ごとに現在コミットされている側へ解決してから見る
+    function get_timeline_api(elem, max_hop = TIMELINE_API_MAX_HOP){
+        let fiber = get_props(elem, "Fiber");
+        let hop = 0;
+        while (fiber && hop++ < max_hop) {
+            fiber = get_current_fiber(fiber);
+            const timeline_api = read_timeline_api(fiber);
+            if (timeline_api) return timeline_api;
+            fiber = fiber.return;
+        }
+        return null;
+    }
+    //新 DOM の候補を順に試し、タイムラインの操作が最初に取れたものを返す。どの候補からも取れなければ null
+    function find_timeline_api(){
+        for (const candidate of get_timeline_section_candidates()) {
+            const timeline_api = get_timeline_api(candidate);
+            if (timeline_api) return timeline_api;
+        }
+        return null;
+    }
     //更新関数が見つからないことを既に警告したかどうか (次に見つかるまで警告を繰り返さない)
     let is_reload_func_missing_warned = false;
-    //タイムライン更新関数。React の fiber は current / alternate の 2 本で使い回されるため、
-    //先取りして保持した onRefresh は古い描画の state を閉じ込めたまま呼ばれて更新されない。
-    //そのため保持せず、呼ぶたびに get_reload_candidates の探索順で最新の fiber を探索して onRefresh を取り出す。
-    //onRefresh を呼べたら true、見つからなければ false を返す
+    //タイムライン更新関数。探索の順と呼ぶ関数は先頭コメントの「更新関数の探索」のとおり。
+    //React の fiber は current / alternate の 2 本で使い回されるため、先取りして保持した onRefresh は古い描画の state を閉じ込めたまま呼ばれて更新されない。
+    //そのため保持せず、呼ぶたびに最新の fiber を探索して取り出す (新 DOM の操作も、タイムラインの読み込み直しで作り直されるため保持しない)。
+    //更新関数を呼べたら true、見つからなければ false を返す
     function reload_func(){
         const props = find_on_refresh_props();
-        if (!props) {
-            if (!is_reload_func_missing_warned) {
-                is_reload_func_missing_warned = true;
-                console.warn('opd auto reload: 更新関数 (onRefresh) が見つかりません');
-            }
-            return false;
+        if (props) {
+            is_reload_func_missing_warned = false;
+            props.onRefresh();
+            return true;
         }
-        is_reload_func_missing_warned = false;
-        props.onRefresh();
-        return true;
+        const timeline_api = find_timeline_api();
+        if (timeline_api) {
+            is_reload_func_missing_warned = false;
+            //fetchTop は取得の完了を待つ Promise を返す。拒否されたときは未処理の拒否にせず警告を出す
+            Promise.resolve(timeline_api.fetchTop()).catch((err) => console.warn('opd auto reload: fetchTop failed->', err));
+            return true;
+        }
+        if (!is_reload_func_missing_warned) {
+            is_reload_func_missing_warned = true;
+            console.warn('opd auto reload: 更新関数 (onRefresh / fetchTop) が見つかりません');
+        }
+        return false;
     }
 
     //onRefresh の存在する memoizedProps を、要素の Fiber から親方向 (return) へ最大 max_hop 段たどって取得する。
@@ -224,8 +290,8 @@
         keep_top_corrections = 0;
         //開始直後の scroll は更新関数自身による位置変更と見なすため、開始時刻を最初の観測時刻にする
         keep_top_last_mutation_at = performance.now();
-        //観測はタイムラインのある primaryColumn に絞り、無関係な領域の再描画で判定が濁らないようにする
-        keep_top_mutation_observer.observe(document.querySelector('div[data-testid="primaryColumn"]') ?? document.documentElement, { childList: true, subtree: true });
+        //観測はタイムラインのある領域 (旧 DOM は primaryColumn、新 DOM は main) に絞り、無関係な領域 (サイドバー等) の再描画で判定が濁らないようにする
+        keep_top_mutation_observer.observe(document.querySelector('div[data-testid="primaryColumn"]') ?? document.querySelector('main') ?? document.documentElement, { childList: true, subtree: true });
         keep_top_timer = setTimeout(() => {
             if (generation !== keep_top_generation) return;
             stop_keep_top();
