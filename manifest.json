@@ -1,6 +1,6 @@
 {
   "name": "Open-Deck",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "manifest_version": 3,
   "description": "The OpenSource Deck",
   "default_locale": "ja",
