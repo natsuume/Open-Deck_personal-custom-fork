@@ -5552,7 +5552,7 @@ function main_dsp(react_root){
 //設定の反映: 全体設定ダイアログの適用で、apply_global_settings_to_columns が各カラムの iframe 要素の opd_media_viewer_blocker へ SetEnabled(global_settings.media_viewer_popup) を呼ぶ。
 //  page world に登録したクリックのリスナーは content script から外せないため、注入の有無ではなく、ヘルパーが保持する有効 / 無効で切り替える (iframe を読み込み直さずに反映される)
 //無効のとき: ヘルパーはクリックに何もせず、メディアは X 本来の動作でカラム内に開く。
-//ヘルパーがメディアの情報を取れなかったとき (Twitter Card など): クリックを止めず、X 本来の動作のままにする。
+//ヘルパーがメディアの情報を取れなかったとき (Twitter Card など) と、動画・GIF にビューワーが再生できる mp4 の URL が無いとき: クリックを止めず、X 本来の動作のままにする。
 //  ヘルパーはメディアの情報を React の Props / Fiber と Relay Store から読むため、X の DOM の変更で取れなくなることがある (そのときもカラム内に開く)
 //
 //===== 全体設定 (global settings) =====

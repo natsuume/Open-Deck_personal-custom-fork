@@ -10,7 +10,10 @@
 //
 //有効 / 無効: 'opd_send_media_info_init' が届くまでは無効として扱う。enabled が true でない値は無効として扱う。
 //  無効のあいだはクリックのハンドラの先頭で何もせずに戻り、Alt (Option) キーの分岐も通らない (クリックは X 本来の動作のままになる)
-//有効でも、メディアの情報を取れなかったとき (Twitter Card など、Relay Store からの取得で例外が起きたときを含む) はクリックを止めない
+//有効でも、次のときはクリックを止めない:
+//  メディアの情報を取れなかったとき (Twitter Card など、Relay Store からの取得で例外が起きたときを含む)
+//  動画・GIF に、ビューワーが再生できる mp4 の URL が無いメディアが 1 つでもあるとき
+//  メディア以外 (本文・ボタンなど) へのクリック。Alt (Option) キー付きのクリックも、画像・動画へのクリックだけを扱う
 (() => {
     let opd_send_media_info_token = null;
     //メディアのクリックをポップアップ表示へ回すかどうか。'opd_send_media_info_init' が届くまでは無効
@@ -28,7 +31,9 @@
         //Alt(Option)キーが押されている場合はメディアビューワーを使用しないようにする
         if (e.altKey) {
             const target_root = e.target.closest('div[data-testid="cellInnerDiv"]');
-            if (target_root) {
+            //画像・動画へのクリックに限る。それ以外 (本文・ボタンなど) の Alt 付きクリックは、X とブラウザの既定の動作に任せる
+            const media_target = e.target.closest('img, div[data-testid="videoComponent"]');
+            if (target_root && media_target) {
                 e.preventDefault();
                 e.stopPropagation();
                 e.stopImmediatePropagation();
@@ -103,8 +108,8 @@
                 media_details_quoted = root_props?.children?.[0]?.[0]?.props?.children?.[1]?.props?.children?.[0]?.props?.children?.[1]?.props?.children?.props?.mediaDetails;
             }
 
-            //新クライアント向けのフォールバック
-            if(!media_details_quoted){
+            //新クライアント向けのフォールバック (Fiber の走査と同じく、メディア自身の領域のクリックに限る。引用の本文のクリックは X 本来の動作でポストを開く)
+            if(!media_details_quoted && selected_media_url){
                 media_details ??= root_props?.children?.props?.tweet?.media_entities2;
             }
         }
@@ -134,6 +139,12 @@
             console.warn("Open-Deck: メディアの情報を Relay Store から取得できなかったため、X 本来の表示で開きます", error);
             return;
         }
+
+        //動画・GIF に、ビューワーが再生できる URL (mp4 の variant。ビューワーの getVideoUrl と同じ条件) が無いメディアが 1 つでもあれば、クリックを止めずに X 本来の再生に任せる
+        //(Relay Store にレコードが無いときや、mp4 以外の形式しか無いときに、何も再生されないポップアップを開かないため)
+        const has_unplayable_video = media_details.some((media) => ["animated_gif", "video"].includes(media?.type)
+            && !(Array.isArray(media.video_info?.variants) && media.video_info.variants.some((variant) => variant?.content_type === "video/mp4" && variant.url)));
+        if (has_unplayable_video) return;
 
         //ビューワー自体の動作を止める
         e.preventDefault();
