@@ -2466,7 +2466,8 @@ function run(settings){
         return text;
     }
     //リスト系ページの X のヘッダーにあるリスト名の見出し (トップ非表示 CSS が隠すヘッダーと同じ要素の中の h2)
-    const list_page_heading_selector = 'div[data-testid="primaryColumn"]>[tabindex="0"][aria-label]>div:nth-child(1) h2';
+    //旧 DOM と新 DOM (COLUMN_IFRAME_CSS の説明を参照) のどちらのヘッダーでも読めるよう両方を並べる。新 DOM のヘッダーは狭幅用と通常幅用の 2 行がどちらも同じリスト名の h2 を持つため、文書順で先にある行の h2 を読む
+    const list_page_heading_selector = 'div[data-testid="primaryColumn"]>[tabindex="0"][aria-label]>div:nth-child(1) h2, [data-top-chrome] h2';
     //カラムの iframe が表示している X のヘッダーのリスト名を読む (中身を読めない・ヘッダーが未描画なら空文字)
     //X はリスト名の絵文字を img (alt に絵文字) で描画するため、テキストノードと img の alt を文書順につなぎ、空白を畳んだ形にする
     function read_list_page_heading_text(column_frame){
@@ -3283,7 +3284,7 @@ function run(settings){
             const accent_background = overlay_style.getPropertyValue("--opd-list-picker-accent-background").trim();
             const style = frame_document.createElement("style");
             style.setAttribute("opd_list_picker_css", "");
-            style.textContent = `header[role="banner"]{display:none;}
+            style.textContent = `${COLUMN_IFRAME_CSS.banner_hidden}
                 html{scrollbar-width:thin;}
                 ${list_cell_selector}{cursor:pointer;position:relative;}
                 ${list_cell_selector}[data-opd-list-picker-order]{box-shadow:inset 0 0 0 2px ${accent};background-color:${accent_background};}
@@ -5638,14 +5639,24 @@ const COLUMN_INHERITABLE_SETTINGS = Object.freeze({
 });
 //保存形式に含めないカラムのキー。保存値に残っていれば normalize_profile_store が取り除く
 const OBSOLETE_COLUMN_SAVE_KEYS = Object.freeze(["column_pinned_path", "column_pinned_override"]);
+//X の Web クライアントは、要素を data-testid で特定できる旧 DOM (React Native Web 構成) から、data-testid をほとんど持たない新 DOM (Tailwind 構成) へ切り替わった (2026-12 時点、リスト系ページで確認)
+//ほかのページや段階的な切り替えで旧 DOM が来る場合に備え、iframe 内へ注入する CSS は隠す対象ごとに旧 DOM 向けと新 DOM 向けのセレクタを併記する (来ていない DOM 向けの規則はどの要素にも一致しない)
+//新 DOM 向けのセレクタは、表示言語で変わる aria-label や生成される class ではなく、data 属性・リンク先・要素の並びを手がかりにする
+//新 DOM の左ナビ: メニューとポストボタンを包む [data-rail-overflow] の親要素が、ロゴ・メニュー・アカウントメニューを持つ左ナビ本体。iframe の幅が 640px 未満のときは X 自身が隠す
+const X_WEB_LEFT_NAV_HIDDEN_CSS = `div:has(> [data-rail-overflow]){display:none}`;
+//新 DOM のページ見出し: [data-top-chrome] が戻る矢印・ページ名・共有ボタンなどを持つ sticky なヘッダー (狭幅用と通常幅用の 2 行を含む)
+//リスト系ページでは、見出しの下のタイムライン (section[aria-labelledby]) の直前にリストの情報欄 (バナー画像・リスト名・所有者・メンバー数・編集ボタン) が並ぶ。
+//旧 DOM の cellInnerDiv の規則がリストの情報欄を隠すのに合わせ、タイムラインの直前の要素のうち、リストのフォロワー一覧へのリンクを持つものを隠す
+const X_WEB_TOP_CHROME_HIDDEN_CSS = `[data-top-chrome]{display:none}main div:has(+ section[aria-labelledby]):has(a[href^="/i/lists/"][href$="/subscribers"]){display:none}`;
 //iframe 内へ注入する CSS の正本 (初回 load・再 load・設定変更のどの経路でも同じ文字列を使う)
 //トップ非表示ではリスト系ページの見出し (リスト名) も他のページと同じく隠す。リスト名はカラム見出しに出す
 //カラム (top_hidden / top_hidden_home) では X のヘッダーを戻る矢印 (app-bar-back) ごと隠す。ポスト表示から一覧へ戻る操作は副見出しの戻るボタンが担う
 //ポストフォーム (top_hidden_post_form) だけはヘッダーを画面下に寄せて戻る矢印を残す。下書き一覧 (/unsent) から composer へ戻るために使い、矢印を出すパスの切り替えは文章校正拡張 (extensions/text_review.js) が行う
+//top_hidden_post_form はまだ旧 DOM 向けの規則だけを持つ (新 DOM の composer と下書き一覧の構造を確認できていないため)
 const COLUMN_IFRAME_CSS = Object.freeze({
-    banner_hidden: `header[role="banner"]{display:none}`,
-    top_hidden: `div[data-testid="primaryColumn"]>[tabindex="0"][aria-label]>div:nth-child(1){visibility: hidden; height: 0;}div[data-testid="cellInnerDiv"]:has(button[aria-describedby], div[data-testid="UserAvatar-Container-unknown"]):not(:has(article[tabindex="-1"])){display:none;}`,
-    top_hidden_home: `div[data-testid="primaryColumn"]>[tabindex="0"][aria-label]>div:nth-child(1){visibility: hidden; height: 0;} div[role="progressbar"] + div{display:none;}div[data-testid="cellInnerDiv"]:has(button[aria-describedby], div[data-testid="UserAvatar-Container-unknown"]):not(:has(article[tabindex="-1"])){display:none;}`,
+    banner_hidden: `header[role="banner"]{display:none}${X_WEB_LEFT_NAV_HIDDEN_CSS}`,
+    top_hidden: `div[data-testid="primaryColumn"]>[tabindex="0"][aria-label]>div:nth-child(1){visibility: hidden; height: 0;}div[data-testid="cellInnerDiv"]:has(button[aria-describedby], div[data-testid="UserAvatar-Container-unknown"]):not(:has(article[tabindex="-1"])){display:none;}${X_WEB_TOP_CHROME_HIDDEN_CSS}`,
+    top_hidden_home: `div[data-testid="primaryColumn"]>[tabindex="0"][aria-label]>div:nth-child(1){visibility: hidden; height: 0;} div[role="progressbar"] + div{display:none;}div[data-testid="cellInnerDiv"]:has(button[aria-describedby], div[data-testid="UserAvatar-Container-unknown"]):not(:has(article[tabindex="-1"])){display:none;}${X_WEB_TOP_CHROME_HIDDEN_CSS}`,
     top_hidden_post_form: `div[data-testid="primaryColumn"]>[tabindex="0"][aria-label]>div:nth-child(1){visibility: hidden; height: 0;top: calc(100vh - 60px);position: sticky;backdrop-filter: blur(0px) !important;}[data-testid="app-bar-back"]{visibility: visible; filter: none;}div[data-testid="cellInnerDiv"]:has(button[aria-describedby], div[data-testid="UserAvatar-Container-unknown"]):not(:has(article[tabindex="-1"])){display:none;}`,
     //表示モード (upstream v1.1.3.9 の判定に合わせる)。"1" / "2" は引用ポストを中身に関係なく隠す従来の仕様、"3" / "4" は本人・引用元のどちらかにメディアがあれば「メディアあり」として判定する
     tw_view_text_only: `div[data-testid="cellInnerDiv"]:has([data-testid="tweetPhoto"], [data-testid="videoPlayer"], [data-testid="videoComponent"], div[role="link"][tabindex="0"] [data-testid="Tweet-User-Avatar"]){visibility: hidden; height: 0;}`,
