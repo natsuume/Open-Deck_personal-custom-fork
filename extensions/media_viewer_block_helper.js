@@ -10,8 +10,11 @@
 //
 //有効 / 無効: 'opd_send_media_info_init' が届くまでは無効として扱う。enabled が true でない値は無効として扱う。
 //  無効のあいだはクリックのハンドラの先頭で何もせずに戻り、Alt (Option) キーの分岐も通らない (クリックは X 本来の動作のままになる)
+//有効でも、メディアの情報を取れなかったとき (Twitter Card など、Relay Store からの取得で例外が起きたときを含む) はクリックを止めない
 (() => {
     let opd_send_media_info_token = null;
+    //メディアのクリックをポップアップ表示へ回すかどうか。'opd_send_media_info_init' が届くまでは無効
+    let is_media_viewer_enabled = false;
     const is_new_client = Object.keys(document.querySelector('html').dataset).some(key=>['appEnv', 'appVersion'].includes(key));
     //カラム側の画像表示を停止させて、表示画像などの情報をOPD側に渡す
     /*
@@ -19,6 +22,9 @@
     ※引用を開いた際の判定と引用のメディア情報を抽出する方法を調査する
     */
     document.addEventListener("click", (e) => {
+        //無効のあいだはクリックに何もせず、X 本来の動作に任せる (Alt キーの分岐もクリックを止めるため、その前で戻る)
+        if (!is_media_viewer_enabled) return;
+
         //Alt(Option)キーが押されている場合はメディアビューワーを使用しないようにする
         if (e.altKey) {
             const target_root = e.target.closest('div[data-testid="cellInnerDiv"]');
@@ -110,28 +116,35 @@
 
         //Relay内部データなどの不要なデータを減らす
         media_details = media_details.map(({ __fragments, __fragmentOwner, ...plain_media }) => plain_media);
-        
+
+        //新クライアントは動画情報などをRelayStoreへ格納しているので、情報をストアから都度取得する
+        //クリックを止めた後で例外が起きるとポップアップも X 本来の表示も開かなくなるため、止める前に取得し、失敗したらクリックを止めずに X 本来の動作に任せる
+        try {
+            const relay_environment = get_relay_environment(img);
+            if (is_new_client && relay_environment) {
+                const source = relay_environment.getStore().getSource();
+                media_details = media_details.map((media) => {
+                    const record = source.get(media.__id);
+                    const video_info = source.get(record?.video_info?.__ref);
+                    //ストアにレコードが無いときは、元の id_str (保存するファイルの名前に使う) を残す
+                    return { ...media, ...(record?.id_str && { id_str: record.id_str }), ...(video_info && { video_info: { ...video_info, variants: video_info.variants.__refs.map((ref) => ({ ...source.get(ref) })) } }) };
+                });
+            }
+        } catch (error) {
+            console.warn("Open-Deck: メディアの情報を Relay Store から取得できなかったため、X 本来の表示で開きます", error);
+            return;
+        }
+
         //ビューワー自体の動作を止める
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
 
-        //動画をミュートにする
-        const video_elem = img.querySelector("video");
+        //動画をミュートにする (新クライアントのフォールバックでは、クリックした video 要素そのものが img に入る)
+        const video_elem = img.tagName === "VIDEO" ? img : img.querySelector("video");
         if(video_elem){
             video_elem.pause();
             video_elem.muted = true;
-        }
-
-        //新クライアントは動画情報などをRelayStoreへ格納しているので、情報をストアから都度取得する
-        const relay_environment = get_relay_environment(img);
-        if (is_new_client && relay_environment) {
-            const source = relay_environment.getStore().getSource();
-            media_details = media_details.map((media) => {
-                const record = source.get(media.__id);
-                const video_info = source.get(record?.video_info?.__ref);
-                return { ...media, id_str: record?.id_str, ...(video_info && { video_info: { ...video_info, variants: video_info.variants.__refs.map((ref) => ({ ...source.get(ref) })) } }) };
-            });
         }
 
         //画像の現在値とメディア情報を送信する
@@ -179,9 +192,16 @@
             if (environment?.getStore) return environment;
         }
     }
-    //機能動作用のトークンを設定
+    //機能動作用のトークンと、有効 / 無効の初期値を設定
     document.addEventListener('opd_send_media_info_init', (e)=>{
         const detail = JSON.parse(e.detail);
         opd_send_media_info_token = detail.token;
+        is_media_viewer_enabled = detail.enabled === true;
+    }, true);
+    //全体設定の変更で、有効 / 無効を切り替える (保持しているトークンと同じときだけ)
+    document.addEventListener('opd_media_viewer_set_enabled', (e)=>{
+        const detail = JSON.parse(e.detail);
+        if (opd_send_media_info_token === null || detail.token !== opd_send_media_info_token) return;
+        is_media_viewer_enabled = detail.enabled === true;
     }, true);
 })();

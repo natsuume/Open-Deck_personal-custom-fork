@@ -3845,11 +3845,12 @@ function run(settings){
                 column_frame.opd_auto_reload_last_reload_at = Date.now();
                 //読み込み直した document は先頭から表示されるため、前の document に付けた保留の印は消す
                 clear_force_top_pending(column_frame);
-
-                const blocker = new OpdMediaViewerBlocker();
-                blocker.Init(column_frame);
-                media_viewer_token.push(blocker.opd_send_media_info_token);
             }
+            //メディアのポップアップ表示はカラム種別に依らず注入し、有効 / 無効は全体設定に従う (「メディアビューワー」節)
+            const blocker = new OpdMediaViewerBlocker();
+            blocker.Init(column_frame, global_settings.media_viewer_popup);
+            column_frame.opd_media_viewer_blocker = blocker;
+            media_viewer_token.push(blocker.opd_send_media_info_token);
         };
 
         //拡張が追加済なら追加しない
@@ -4795,6 +4796,8 @@ function run(settings){
         get_settings_target_columns().forEach((column_div) => {
             apply_column_dom_state(column_div);
             apply_column_iframe_styles(column_div);
+            //メディアのポップアップ表示の有効 / 無効を、注入済みのヘルパーへ送る (「メディアビューワー」節)
+            column_div.querySelector("iframe")?.opd_media_viewer_blocker?.SetEnabled(global_settings.media_viewer_popup);
         });
         column_settings_save("", last_load_profile);
     }
@@ -4948,6 +4951,7 @@ function run(settings){
         <div class="opd_global_settings_row"><label for="opd_global_settings_top_visible">${i18n_message("ui_global_settings_top_label")}</label><input class="opd_switch opd_global_settings_top_visible" id="opd_global_settings_top_visible" type="checkbox"></div>
         <div class="opd_global_settings_row"><label for="opd_global_settings_view_mode">${i18n_message("ui_settings_view_mode_label")}</label><select class="opd_select opd_global_settings_view_mode" id="opd_global_settings_view_mode"><option value="0">${i18n_message("ui_settings_view_mode_all")}</option><option value="1">${i18n_message("ui_settings_view_mode_text_only")}</option><option value="2">${i18n_message("ui_settings_view_mode_media_only")}</option><option value="3">${i18n_message("ui_settings_view_mode_text_only_quote")}</option><option value="4">${i18n_message("ui_settings_view_mode_media_only_quote")}</option></select></div>
         <div class="opd_global_settings_row"><label for="opd_global_settings_hide_rt">${i18n_message("ui_settings_column_hide_rt_label")}</label><input class="opd_switch opd_global_settings_hide_rt" id="opd_global_settings_hide_rt" type="checkbox"></div>
+        <div class="opd_global_settings_row"><label for="opd_global_settings_media_viewer_popup">${i18n_message("ui_global_settings_media_viewer_popup_label")}</label><input class="opd_switch opd_global_settings_media_viewer_popup" id="opd_global_settings_media_viewer_popup" type="checkbox"></div>
         <div class="opd_global_settings_row"><label for="opd_global_settings_column_width">${i18n_message("ui_global_settings_column_width_rem_label")}</label><input class="opd_input opd_global_settings_column_width opd_column_settings_input_text" id="opd_global_settings_column_width" type="number" min="${COLUMN_WIDTH_MIN_REM}" max="${COLUMN_WIDTH_MAX_REM}"></div>
         <div class="opd_global_settings_row"><label for="opd_global_settings_auto_reload">${i18n_message("ui_settings_auto_reload_label")}</label><input class="opd_switch opd_global_settings_auto_reload" id="opd_global_settings_auto_reload" type="checkbox"></div>
         <div class="opd_global_settings_row"><label for="opd_global_settings_auto_reload_time">${i18n_message("ui_settings_auto_reload_interval_label")}</label><span><input class="opd_input opd_global_settings_auto_reload_time opd_column_settings_input_text" id="opd_global_settings_auto_reload_time" type="number" min="${AUTO_RELOAD_TIME_MIN_MS / 1000}" max="${AUTO_RELOAD_TIME_MAX_MS / 1000}">${i18n_message("ui_settings_seconds_suffix")}</span></div>
@@ -4974,6 +4978,7 @@ function run(settings){
         const top_visible_checkbox = overlay.querySelector(".opd_global_settings_top_visible");
         const view_mode_select = overlay.querySelector(".opd_global_settings_view_mode");
         const hide_rt_checkbox = overlay.querySelector(".opd_global_settings_hide_rt");
+        const media_viewer_popup_checkbox = overlay.querySelector(".opd_global_settings_media_viewer_popup");
         const column_width_input = overlay.querySelector(".opd_global_settings_column_width");
         const auto_reload_checkbox = overlay.querySelector(".opd_global_settings_auto_reload");
         const auto_reload_time_input = overlay.querySelector(".opd_global_settings_auto_reload_time");
@@ -4994,6 +4999,7 @@ function run(settings){
         top_visible_checkbox.checked = global_settings.top_visible;
         view_mode_select.value = global_settings.tw_view_mode;
         hide_rt_checkbox.checked = global_settings.hide_rt_tweet;
+        media_viewer_popup_checkbox.checked = global_settings.media_viewer_popup;
         column_width_input.value = String(global_settings.column_width);
         auto_reload_checkbox.checked = global_settings.auto_reload;
         auto_reload_time_input.value = String(global_settings.auto_reload_time / 1000);
@@ -5064,6 +5070,7 @@ function run(settings){
                 top_visible: top_visible_checkbox.checked,
                 tw_view_mode: view_mode_select.value,
                 hide_rt_tweet: hide_rt_checkbox.checked,
+                media_viewer_popup: media_viewer_popup_checkbox.checked,
                 column_width: column_width_value,
                 auto_reload: auto_reload_checkbox.checked,
                 auto_reload_time: auto_reload_time_ms,
@@ -5638,6 +5645,7 @@ const GLOBAL_SETTINGS_DEFAULT = Object.freeze({
     text_scale_percent: 100,
     ui_scale_percent: 100,
     column_content_scale_percent: 100,
+    media_viewer_popup: true,
 });
 //カラム幅の下限・上限 (rem) と自動更新間隔の下限・上限 (ms、上限は 24 時間)
 const COLUMN_WIDTH_MIN_REM = 12;
@@ -5749,6 +5757,7 @@ function normalize_global_settings(global_settings){
     if(to_display_scale_percent_or_null(normalized.text_scale_percent) === null) normalized.text_scale_percent = GLOBAL_SETTINGS_DEFAULT.text_scale_percent;
     if(to_display_scale_percent_or_null(normalized.ui_scale_percent) === null) normalized.ui_scale_percent = GLOBAL_SETTINGS_DEFAULT.ui_scale_percent;
     if(to_display_scale_percent_or_null(normalized.column_content_scale_percent) === null) normalized.column_content_scale_percent = GLOBAL_SETTINGS_DEFAULT.column_content_scale_percent;
+    if(to_boolean_or_null(normalized.media_viewer_popup) === null) normalized.media_viewer_popup = GLOBAL_SETTINGS_DEFAULT.media_viewer_popup;
     return normalized;
 }
 //既定プロファイルのカラム配列を新しく作って返す (呼び出しごとに別の配列・別のカラムオブジェクトになる)
