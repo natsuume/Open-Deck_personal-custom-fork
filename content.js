@@ -6015,14 +6015,16 @@ function match_post_page_path(path){
 }
 //X のページタイトルから、先頭の未読数 ("(3) " と上限付きの "(20+) ") と末尾の " / X" を落として、カラム見出しに出す形にする
 //X が読み込み中に出す仮タイトル (末尾の " / X" を持たない "X" だけのタイトル) は空文字にし、読み込み中の印は空文字だけにする ("@所有者/X / X" のように名前が "X" のリストと区別する)
-//page_path がリスト系ページなら、X がタイトルに付ける先頭の所有者 "@screen_name/" も落としてリスト名だけにする
+//page_path がリスト系ページなら、X がタイトルに付ける所有者 "@screen_name/" と、その前に付く前置きも落としてリスト名だけにする
+//  旧 DOM のタイトルは "@所有者/リスト名 / X" で前置きが無い。新 DOM のタイトルは日本語表示では "Xユーザーの@所有者/リスト名" のように表示言語ごとの前置きが付く
+//  前置きの文言は表示言語で変わるため文言では決め打ちせず、"@" を含まない先頭の文字列と、それに続く最初の "@screen_name/" をまとめて落とす (リスト名に "@" や "/" が含まれても、落とすのは先頭の所有者までになる)
 //未読数は文字列だけでは見分けられないため、"(1) " のような括弧付き数字で始まるページ名もその部分が落ちる
 function normalize_column_page_title(document_title, page_path = null){
     let page_title = (document_title ?? "").replace(/^\(\d+\+?\)\s*/, "");
     if(page_title === "X") return "";
     const x_title_suffix = " / X";
     if(page_title.endsWith(x_title_suffix)) page_title = page_title.slice(0, -x_title_suffix.length);
-    if(is_list_page_path(page_path)) page_title = page_title.replace(/^@[A-Za-z0-9_]{1,15}\//, "");
+    if(is_list_page_path(page_path)) page_title = page_title.replace(/^[^@]*@[A-Za-z0-9_]{1,15}\//, "");
     return page_title;
 }
 //カラムの戻り先パス (副見出しの ✕ で開き直すページ) の初期値
