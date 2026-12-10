@@ -13,7 +13,8 @@
 //有効でも、次のときはクリックを止めない:
 //  メディアの情報を取れなかったとき (Twitter Card など、Relay Store からの取得で例外が起きたときを含む)
 //  動画・GIF に、ビューワーが再生できる mp4 の URL が無いメディアが 1 つでもあるとき
-//  メディア以外 (本文・ボタンなど) へのクリック。Alt (Option) キー付きのクリックも、画像・動画へのクリックだけを扱う
+//  メディア以外 (本文・ボタンなど) へのクリックと、見つけたメディアの一覧にクリックしたメディアが含まれないとき (新クライアント)
+//  Alt (Option) キー付きのクリックは、画像・動画を包むリンクへのクリックだけを止め、修飾キーの無いクリックでリンクを開き直す
 (() => {
     let opd_send_media_info_token = null;
     //メディアのクリックをポップアップ表示へ回すかどうか。'opd_send_media_info_init' が届くまでは無効
@@ -31,17 +32,15 @@
         //Alt(Option)キーが押されている場合はメディアビューワーを使用しないようにする
         if (e.altKey) {
             const target_root = e.target.closest('div[data-testid="cellInnerDiv"]');
-            //画像・動画へのクリックに限る。それ以外 (本文・ボタンなど) の Alt 付きクリックは、X とブラウザの既定の動作に任せる
+            //画像・動画を包むリンクへのクリックに限り、修飾キーの無いクリックでリンクを開き直す。
+            //それ以外 (本文・ボタン・リンクの無い動画など) の Alt 付きクリックは、止めずに X とブラウザの既定の動作に任せる
             const media_target = e.target.closest('img, div[data-testid="videoComponent"]');
-            if (target_root && media_target) {
+            const media_link = media_target ? e.target.closest('a[href]') : null;
+            if (target_root && media_link) {
                 e.preventDefault();
                 e.stopPropagation();
                 e.stopImmediatePropagation();
-            
-                const target = e.target.closest('a[href]')
-                if (target){
-                    target.click();
-                }
+                media_link.click();
             }
             return;
         }
@@ -87,12 +86,15 @@
         if(!media_details){
             //新クライアント向けのフォールバック
             //Fiberを走査して最寄りのポストのメディア一覧とクリックされたメディアを取得する
+            //DOM 要素が持つ Fiber は前回の描画の側 (alternate) のことがあるため、訪れる Fiber ごとに現在コミットされている側へ解決してから props を読む
             for(let fiber = get_props(img, "Fiber"); fiber; fiber = fiber.return){
+                fiber = get_current_fiber(fiber);
                 selected_media_url ??= fiber.memoizedProps?.media?.media_url_https;
                 const media_entities = fiber.memoizedProps?.tweet?.media_entities2;
                 if(media_entities?.length){
-                    //メディア自身の領域のクリックでなければ対象外とする
-                    if(selected_media_url) media_details = media_entities;
+                    //メディア自身の領域のクリックで、一覧にクリックしたメディアが含まれるときだけ使う
+                    //(引用ポストのメディアをクリックしたときに、外側のポストの一覧を取り違えないため)
+                    if(includes_media_url(media_entities, selected_media_url)) media_details = media_entities;
                     break;
                 }
             }
@@ -108,9 +110,11 @@
                 media_details_quoted = root_props?.children?.[0]?.[0]?.props?.children?.[1]?.props?.children?.[0]?.props?.children?.[1]?.props?.children?.props?.mediaDetails;
             }
 
-            //新クライアント向けのフォールバック (Fiber の走査と同じく、メディア自身の領域のクリックに限る。引用の本文のクリックは X 本来の動作でポストを開く)
-            if(!media_details_quoted && selected_media_url){
-                media_details ??= root_props?.children?.props?.tweet?.media_entities2;
+            //新クライアント向けのフォールバック (Fiber の走査と同じく、メディア自身の領域のクリックで、一覧にクリックしたメディアが含まれるときに限る。
+            //引用の本文のクリックは X 本来の動作でポストを開く)
+            const quoted_media_entities = root_props?.children?.props?.tweet?.media_entities2;
+            if(!media_details_quoted && includes_media_url(quoted_media_entities, selected_media_url)){
+                media_details ??= quoted_media_entities;
             }
         }
 
@@ -195,6 +199,71 @@
         const prop_type = type === "Props" ? type : "Fiber";
         const propsKey = Object.getOwnPropertyNames(elem).find(k => k.includes(`__react${prop_type}$`));
         return propsKey ? elem[propsKey] : null;
+    }
+    //メディアの一覧 (media_entities2) が、クリックしたメディア (media_url_https) を含むかどうか
+    function includes_media_url(media_entities, media_url){
+        if (!media_url || !Array.isArray(media_entities)) return false;
+        return media_entities.some((media) => media?.media_url_https === media_url);
+    }
+    //fiber と fiber.alternate のうち、現在コミットされている tree に属する側を返す (React の findCurrentFiberUsingSlowPath 相当)。
+    //ヘルパーはそれぞれ別のスクリプトとして注入するため、extensions/auto_reload_helper.js の get_current_fiber と同じ実装をここにも置く。
+    //fiber 単体には current かどうかの印が無く、return ポインタは bailout した親の古い側を指し続けることがあるため、
+    //両方から親を同時にたどり、HostRoot (tag 3) に着いたときに root.stateNode.current と一致した側を current と判定する。
+    //判定できない構造に出会ったときは fiber をそのまま返す
+    function get_current_fiber(fiber){
+        const alternate = fiber.alternate;
+        if (!alternate) return fiber;
+        const HOST_ROOT_TAG = 3;
+        const MAX_DEPTH = 10000;
+        let a = fiber;
+        let b = alternate;
+        for (let depth = 0; depth < MAX_DEPTH; depth++) {
+            const parent_a = a.return;
+            if (!parent_a) break;
+            const parent_b = parent_a.alternate;
+            if (!parent_b) {
+                //親に alternate が無ければ、その親までは 1 本道なので親から先を同じ手順でたどる。
+                //その親が根 (return が無い) なら根そのものを判定対象にする
+                const next_parent = parent_a.return;
+                if (!next_parent) {
+                    a = b = parent_a;
+                    break;
+                }
+                a = b = next_parent;
+                continue;
+            }
+            if (parent_a.child === parent_b.child) {
+                //両方の親が同じ子リストを共有している (親が子を複製せずに bailout した) 場合、
+                //そのリストに載っている側は複製されていない = 今も current なので、ここで確定する。
+                //古い側の return は古い親を指し続けることがあるため、親へ進んで判定を続けてはいけない
+                let child = parent_a.child;
+                while (child) {
+                    if (child === a) return fiber;
+                    if (child === b) return alternate;
+                    child = child.sibling;
+                }
+                return fiber;
+            }
+            if (a.return !== b.return) {
+                //return ポインタが交差することは無い前提で、それぞれの親をそのまま採用する
+                a = parent_a;
+                b = parent_b;
+                continue;
+            }
+            //a と b が同じ親を指しているが親同士は子リストを共有していない場合、どちらの親の子リストに属するかで側を決める
+            const pick_side = (children_of, parent_of_a, parent_of_b) => {
+                let child = children_of.child;
+                while (child) {
+                    if (child === a) { a = parent_of_a; b = parent_of_b; return true; }
+                    if (child === b) { a = parent_of_b; b = parent_of_a; return true; }
+                    child = child.sibling;
+                }
+                return false;
+            };
+            if (!pick_side(parent_a, parent_a, parent_b) && !pick_side(parent_b, parent_b, parent_a)) return fiber;
+        }
+        if (a.tag !== HOST_ROOT_TAG) return fiber;
+        return a.stateNode?.current === a ? fiber : alternate;
     }
     //RelayStore取得関数
     function get_relay_environment(elem){

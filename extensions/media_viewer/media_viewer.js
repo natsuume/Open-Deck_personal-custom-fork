@@ -1,9 +1,9 @@
 // メディアビューワー
 class OpdExtMediaViewer {
     constructor() {
-        //最高ビットレートな動画URLを取得する
+        //最高ビットレートな動画URLを取得する (URL を持つ mp4 の variant に限る。ヘルパーがクリックを止めるかの判定と同じ条件)
         const getVideoUrl = (info) => {
-            const variants = info.video_info?.variants?.filter(variant => variant.content_type === "video/mp4") ?? [];
+            const variants = info.video_info?.variants?.filter(variant => variant?.content_type === "video/mp4" && variant.url) ?? [];
             return variants.sort((a, b) => b.bitrate - a.bitrate)[0]?.url ?? "";
         };
 
