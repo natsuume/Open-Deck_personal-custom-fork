@@ -6006,11 +6006,12 @@ function is_overlay_page_path(path){
     return /^\/(?:compose|i\/flow)(?:[\/?#]|$)/.test(path ?? "");
 }
 //パスがポスト単体のページ (/<screen_name>/status/<id> 配下、または投稿者を含まない /i/status/<id> 配下・/i/web/status/<id> 配下) を指すか
+//<id> は数字だけからなり、その後は / ? # か末尾が続くものに限る (数字で始まるだけの不正な ID はポストとみなさない)
 //指すなら投稿者の screen_name (無い形式では空文字) を、それ以外は null を返す。予約名 i は screen_name として扱わない
 //新しい X は /i/status/<id> を開くと投稿者を調べて /<screen_name>/status/<id> へ移すが、調べられない非公開・凍結アカウントのポストは /i/status/<id> のまま表示する。
 //移す場合も、移る前のあいだは /i/status/<id> を表示していることがある (/i/view・/intent/favorite などからの転送先や、投稿者の screen_name を持たないポストカードのリンク先が /i/status/<id> になる)
 function match_post_page_path(path){
-    const post_match = (path ?? "").match(/^\/(?:i(?:\/web)?|([A-Za-z0-9_]{1,15}))\/status\/\d+/);
+    const post_match = (path ?? "").match(/^\/(?:i(?:\/web)?|([A-Za-z0-9_]{1,15}))\/status\/\d+(?=[\/?#]|$)/);
     if(post_match === null) return null;
     if(post_match[1] === undefined) return "";
     return is_valid_screen_name(post_match[1]) ? post_match[1] : null;
