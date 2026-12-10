@@ -1,4 +1,15 @@
 //メディアビューワー停止用
+//カラムの iframe の page world で動き、ポストのメディアのクリックを capture で受けて X 本来の表示 (カラム内で開く) を止め、メディアの情報を親 (deck) の document へ送る。
+//content script 側 (extensions/media_viewer_block.js の OpdMediaViewerBlocker) が iframe の load ごとに注入する。
+//
+//受け取るイベント (iframe の document に届く。detail は JSON 文字列):
+//  'opd_send_media_info_init'      {token, enabled}  注入したスクリプトの読み込み後に 1 回届く。token を保持し、有効 / 無効を enabled (boolean) にする
+//  'opd_media_viewer_set_enabled'  {token, enabled}  全体設定の変更で届く。token が保持している値と同じときだけ、有効 / 無効を enabled にする
+//送るイベント (親の document へ。detail は JSON 文字列):
+//  'opd_send_media_info'           {token, media_info, selected_index}  メディアのクリックを止めたときに送る
+//
+//有効 / 無効: 'opd_send_media_info_init' が届くまでは無効として扱う。enabled が true でない値は無効として扱う。
+//  無効のあいだはクリックのハンドラの先頭で何もせずに戻り、Alt (Option) キーの分岐も通らない (クリックは X 本来の動作のままになる)
 (() => {
     let opd_send_media_info_token = null;
     const is_new_client = Object.keys(document.querySelector('html').dataset).some(key=>['appEnv', 'appVersion'].includes(key));
