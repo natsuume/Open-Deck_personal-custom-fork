@@ -2286,7 +2286,7 @@ function run(settings){
         if(name_element !== null) name_element.textContent = heading.name;
     }
     //カラムの副見出しを表示中のページに合わせる
-    //iframe が /<screen_name>/status/<id> を表示していればポスト単体の表示とみなし、「@投稿者 / ポスト」の副見出しを出して opd_column_detail="post" を付ける (この属性で元の見出しが薄くなる)
+    //iframe がポスト単体のページ (match_post_page_path) を表示していればポスト単体の表示とみなし、「@投稿者 / ポスト」の副見出しを出して opd_column_detail="post" を付ける (この属性で元の見出しが薄くなる。投稿者を含まないパスでは「ポスト」だけを出す)
     //ポスト以外のページを表示しているあいだは副見出しを隠して属性を外す
     //表示中のページに重ねて開くオーバーレイの経路 (返信コンポーザー等) では、下にあるページの状態を保つため何も変えない
     function update_column_subbar(column_div){
@@ -6005,10 +6005,12 @@ function is_list_page_path(path){
 function is_overlay_page_path(path){
     return /^\/(?:compose|i\/flow)(?:[\/?#]|$)/.test(path ?? "");
 }
-//パスがポスト単体のページ (/<screen_name>/status/<id> 配下、または投稿者を含まない /i/web/status/<id> 配下) を指すか
+//パスがポスト単体のページ (/<screen_name>/status/<id> 配下、または投稿者を含まない /i/status/<id> 配下・/i/web/status/<id> 配下) を指すか
 //指すなら投稿者の screen_name (無い形式では空文字) を、それ以外は null を返す。予約名 i は screen_name として扱わない
+//新しい X は /i/status/<id> を開くと投稿者を調べて /<screen_name>/status/<id> へ移すが、調べられない非公開・凍結アカウントのポストは /i/status/<id> のまま表示する。
+//移す場合も、移る前のあいだは /i/status/<id> を表示していることがある (返信ボタンのリンク先や、/i/view・/intent/favorite などからの転送先が /i/status/<id> になる)
 function match_post_page_path(path){
-    const post_match = (path ?? "").match(/^\/(?:i\/web|([A-Za-z0-9_]{1,15}))\/status\/\d+/);
+    const post_match = (path ?? "").match(/^\/(?:i(?:\/web)?|([A-Za-z0-9_]{1,15}))\/status\/\d+/);
     if(post_match === null) return null;
     if(post_match[1] === undefined) return "";
     return is_valid_screen_name(post_match[1]) ? post_match[1] : null;
