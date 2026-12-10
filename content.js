@@ -2286,7 +2286,7 @@ function run(settings){
         if(name_element !== null) name_element.textContent = heading.name;
     }
     //カラムの副見出しを表示中のページに合わせる
-    //iframe が /<screen_name>/status/<id> を表示していればポスト単体の表示とみなし、「@投稿者 / ポスト」の副見出しを出して opd_column_detail="post" を付ける (この属性で元の見出しが薄くなる)
+    //iframe がポスト単体のページ (match_post_page_path) を表示していればポスト単体の表示とみなし、「@投稿者 / ポスト」の副見出しを出して opd_column_detail="post" を付ける (この属性で元の見出しが薄くなる。投稿者を含まないパスでは「ポスト」だけを出す)
     //ポスト以外のページを表示しているあいだは副見出しを隠して属性を外す
     //表示中のページに重ねて開くオーバーレイの経路 (返信コンポーザー等) では、下にあるページの状態を保つため何も変えない
     function update_column_subbar(column_div){
@@ -4753,7 +4753,7 @@ function run(settings){
     function is_column_reload_path(path_name){
         return ['/home', '/search'].includes(path_name) || path_name.startsWith('/i/lists');
     }
-    //X の更新関数 (onRefresh) があると分かっているタイムラインのパスかどうか (/home・/search・リストのタイムライン /i/lists/<リスト ID>)
+    //X の更新関数 (ヘルパーが探す onRefresh / fetchTop) があると分かっているタイムラインのパスかどうか (/home・/search・リストのタイムライン /i/lists/<リスト ID>)
     //is_column_reload_path のうちタイムラインを表示するページに限る。カラムバーの更新ボタンが更新関数で更新するか、自動更新を force_top で行うか、保留の印を付けるかの判定に使う
     //(リストのメンバー一覧などのサブページは更新関数があるか分からないため、更新ボタンでは読み込み直し、自動更新では先頭へ戻さない)
     function is_column_timeline_path(path_name){
@@ -4761,7 +4761,7 @@ function run(settings){
         const list_match = path_name.match(/^\/i\/lists\/([^\/]+)$/);
         return list_match !== null && is_valid_list_id(list_match[1]);
     }
-    //タイムラインを更新する (自動更新 1 回分の処理。カラムバーの更新ボタンからも呼ぶ)。更新は OpdExtAutoReload の Reload (X の onRefresh を呼ぶ) で行う
+    //タイムラインを更新する (自動更新 1 回分の処理。カラムバーの更新ボタンからも呼ぶ)。更新は OpdExtAutoReload の Reload (ヘルパーが X の更新関数を呼ぶ) で行う
     //options は {keep_top, force_top} (どちらも boolean)。force_top が true ならヘルパーが更新の前に先頭へ戻して更新後も先頭に保ち (keep_top より優先)、
     //そうでなく keep_top が true なら、更新前に先頭にいたときだけヘルパーが更新直後に先頭保持を始める
     //iframe の load 前などでヘルパーがまだ無いときはヘルパーへ送らない (最終更新時刻の記録は行う)。更新の前後のスクロール位置に手を入れるのはヘルパーだけで、content script 側からはスクロールしない
@@ -5341,7 +5341,7 @@ function main_dsp(react_root){
 //    カラム幅を書くのと同じ関数で反映するため、全体設定の適用で apply_column_dom_state が呼び直されても折りたたみ表示は崩れない。
 
 //===== 自動更新 (auto reload) =====
-//home / explore カラムの iframe が表示しているタイムライン (/home・/search・/i/lists 配下) を、実効 auto_reload_time ごとに X の更新関数 (onRefresh) で更新する。
+//home / explore カラムの iframe が表示しているタイムライン (/home・/search・/i/lists 配下) を、実効 auto_reload_time ごとに X の更新関数 (旧 DOM は onRefresh、新 DOM はタイムラインの操作の fetchTop) で更新する。
 //更新関数の探索と呼び出し、更新後の先頭保持は iframe の page world で動く extensions/auto_reload_helper.js が担い、
 //content script 側 (extensions/auto_reload.js の OpdExtAutoReload) は iframe の load ごとにヘルパーを注入し、CustomEvent でヘルパーへ指示を送る。
 //
@@ -6005,10 +6005,13 @@ function is_list_page_path(path){
 function is_overlay_page_path(path){
     return /^\/(?:compose|i\/flow)(?:[\/?#]|$)/.test(path ?? "");
 }
-//パスがポスト単体のページ (/<screen_name>/status/<id> 配下、または投稿者を含まない /i/web/status/<id> 配下) を指すか
+//パスがポスト単体のページ (/<screen_name>/status/<id> 配下、または投稿者を含まない /i/status/<id> 配下・/i/web/status/<id> 配下) を指すか
+//<id> は数字だけからなり、その後は / ? # か末尾が続くものに限る (数字で始まるだけの不正な ID はポストとみなさない)
 //指すなら投稿者の screen_name (無い形式では空文字) を、それ以外は null を返す。予約名 i は screen_name として扱わない
+//新しい X は /i/status/<id> を開くと投稿者を調べて /<screen_name>/status/<id> へ移すが、調べられない非公開・凍結アカウントのポストは /i/status/<id> のまま表示する。
+//移す場合も、移る前のあいだは /i/status/<id> を表示していることがある (/i/view・/intent/favorite などからの転送先や、投稿者の screen_name を持たないポストカードのリンク先が /i/status/<id> になる)
 function match_post_page_path(path){
-    const post_match = (path ?? "").match(/^\/(?:i\/web|([A-Za-z0-9_]{1,15}))\/status\/\d+/);
+    const post_match = (path ?? "").match(/^\/(?:i(?:\/web)?|([A-Za-z0-9_]{1,15}))\/status\/\d+(?=[\/?#]|$)/);
     if(post_match === null) return null;
     if(post_match[1] === undefined) return "";
     return is_valid_screen_name(post_match[1]) ? post_match[1] : null;
