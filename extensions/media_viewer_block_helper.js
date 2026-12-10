@@ -19,6 +19,8 @@
     let opd_send_media_info_token = null;
     //メディアのクリックをポップアップ表示へ回すかどうか。'opd_send_media_info_init' が届くまでは無効
     let is_media_viewer_enabled = false;
+    //Alt 付きクリックの分岐がリンクを開き直すために合成したクリックの処理中かどうか (合成したクリックをこのヘルパー自身が再び処理しないため)
+    let is_reclicking_media_link = false;
     const is_new_client = Object.keys(document.querySelector('html').dataset).some(key=>['appEnv', 'appVersion'].includes(key));
     //カラム側の画像表示を停止させて、表示画像などの情報をOPD側に渡す
     /*
@@ -27,7 +29,8 @@
     */
     document.addEventListener("click", (e) => {
         //無効のあいだはクリックに何もせず、X 本来の動作に任せる (Alt キーの分岐もクリックを止めるため、その前で戻る)
-        if (!is_media_viewer_enabled) return;
+        //合成したクリックは X 本来の動作でリンクを開くため、何もせずに戻る
+        if (!is_media_viewer_enabled || is_reclicking_media_link) return;
 
         //Alt(Option)キーが押されている場合はメディアビューワーを使用しないようにする
         if (e.altKey) {
@@ -40,7 +43,13 @@
                 e.preventDefault();
                 e.stopPropagation();
                 e.stopImmediatePropagation();
-                media_link.click();
+                //click() は同期でイベントを送るため、送り終えるまでのあいだだけ印を立てる
+                is_reclicking_media_link = true;
+                try {
+                    media_link.click();
+                } finally {
+                    is_reclicking_media_link = false;
+                }
             }
             return;
         }
