@@ -380,6 +380,9 @@
   "ui_global_settings_auto_reload_keep_top_label": {
     "message": "Keep columns at the top after auto-load if they were at the top"
   },
+  "ui_global_settings_media_viewer_popup_label": {
+    "message": "Open images and videos in columns in a popup viewer"
+  },
   "ui_global_settings_side_rack_position_label": {
     "message": "Side rack position"
   },

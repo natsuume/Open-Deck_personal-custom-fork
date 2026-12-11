@@ -3834,6 +3834,10 @@ function run(settings){
         const column_type = column_div.getAttribute("opd_column_type");
 
         const ext_load = () => {
+            //前の document に注入した blocker は外す (新しい document に注入できなかったときに、前の document を参照し続けないため)
+            column_frame.opd_media_viewer_blocker = null;
+            //別オリジンのページなど、中身を読めない document には拡張を注入しない (次に X のページを読み込んだ load で注入する)
+            if(column_frame.contentDocument === null) return;
             //TODO:今後を見据えてカラム拡張を容易に組み込めるようにする
             if(column_type === "home" || column_type === "explore"){
                 const auto_reload = new OpdExtAutoReload();
@@ -3845,11 +3849,12 @@ function run(settings){
                 column_frame.opd_auto_reload_last_reload_at = Date.now();
                 //読み込み直した document は先頭から表示されるため、前の document に付けた保留の印は消す
                 clear_force_top_pending(column_frame);
-
-                const blocker = new OpdMediaViewerBlocker();
-                blocker.Init(column_frame);
-                media_viewer_token.push(blocker.opd_send_media_info_token);
             }
+            //メディアのポップアップ表示はカラム種別に依らず注入し、有効 / 無効は全体設定に従う (「メディアビューワー」節)
+            const blocker = new OpdMediaViewerBlocker();
+            blocker.Init(column_frame, global_settings.media_viewer_popup);
+            column_frame.opd_media_viewer_blocker = blocker;
+            media_viewer_token.push(blocker.opd_send_media_info_token);
         };
 
         //拡張が追加済なら追加しない
@@ -4795,6 +4800,8 @@ function run(settings){
         get_settings_target_columns().forEach((column_div) => {
             apply_column_dom_state(column_div);
             apply_column_iframe_styles(column_div);
+            //メディアのポップアップ表示の有効 / 無効を、注入済みのヘルパーへ送る (「メディアビューワー」節)
+            column_div.querySelector("iframe")?.opd_media_viewer_blocker?.SetEnabled(global_settings.media_viewer_popup);
         });
         column_settings_save("", last_load_profile);
     }
@@ -4918,7 +4925,7 @@ function run(settings){
     //全体設定ダイアログを開く。opener_element: 閉じたときにフォーカスを戻す要素
     //#opd_main_element の直下にオーバーレイ #opd_global_settings_overlay (class "opd_dialog_overlay opd_global_settings_overlay") を 1 つだけ生成する (既に開いていればそこへフォーカスを移す)
     //ダイアログ本体は role="dialog" aria-modal="true" aria-labelledby で、次のフォームを持つ:
-    //  バナー表示 checkbox / トップ表示 checkbox / 表示モード select / RT 非表示 checkbox / カラム幅 number (rem、COLUMN_WIDTH_MIN_REM 〜 COLUMN_WIDTH_MAX_REM) / 自動更新 checkbox / 自動更新間隔 number (秒、AUTO_RELOAD_TIME_MIN_MS 〜 AUTO_RELOAD_TIME_MAX_MS を秒に直した範囲) / 自動更新後の先頭保持 checkbox / サイドラックの位置 select (left / right) /
+    //  バナー表示 checkbox / トップ表示 checkbox / 表示モード select / RT 非表示 checkbox / メディアのポップアップ表示 checkbox / カラム幅 number (rem、COLUMN_WIDTH_MIN_REM 〜 COLUMN_WIDTH_MAX_REM) / 自動更新 checkbox / 自動更新間隔 number (秒、AUTO_RELOAD_TIME_MIN_MS 〜 AUTO_RELOAD_TIME_MAX_MS を秒に直した範囲) / 自動更新後の先頭保持 checkbox / サイドラックの位置 select (left / right) /
     //  文字サイズ number (%、DISPLAY_SCALE_MIN_PERCENT 〜 DISPLAY_SCALE_MAX_PERCENT の整数) / UI サイズ number (同じ範囲) / カラム内容のサイズ number (同じ範囲)
     //  status 領域 (id 付き、role="status" aria-live="polite"、高さを予約) と 適用 / キャンセル ボタン
     //適用: 検証は入力欄の表示順 (カラム幅 → 自動更新間隔 → 文字サイズ → UI サイズ → カラム内容のサイズ) に見て、最初に見つかった不正な欄だけへ aria-invalid と status 領域を指す aria-describedby を付けてフォーカスし、
@@ -4948,6 +4955,7 @@ function run(settings){
         <div class="opd_global_settings_row"><label for="opd_global_settings_top_visible">${i18n_message("ui_global_settings_top_label")}</label><input class="opd_switch opd_global_settings_top_visible" id="opd_global_settings_top_visible" type="checkbox"></div>
         <div class="opd_global_settings_row"><label for="opd_global_settings_view_mode">${i18n_message("ui_settings_view_mode_label")}</label><select class="opd_select opd_global_settings_view_mode" id="opd_global_settings_view_mode"><option value="0">${i18n_message("ui_settings_view_mode_all")}</option><option value="1">${i18n_message("ui_settings_view_mode_text_only")}</option><option value="2">${i18n_message("ui_settings_view_mode_media_only")}</option><option value="3">${i18n_message("ui_settings_view_mode_text_only_quote")}</option><option value="4">${i18n_message("ui_settings_view_mode_media_only_quote")}</option></select></div>
         <div class="opd_global_settings_row"><label for="opd_global_settings_hide_rt">${i18n_message("ui_settings_column_hide_rt_label")}</label><input class="opd_switch opd_global_settings_hide_rt" id="opd_global_settings_hide_rt" type="checkbox"></div>
+        <div class="opd_global_settings_row"><label for="opd_global_settings_media_viewer_popup">${i18n_message("ui_global_settings_media_viewer_popup_label")}</label><input class="opd_switch opd_global_settings_media_viewer_popup" id="opd_global_settings_media_viewer_popup" type="checkbox"></div>
         <div class="opd_global_settings_row"><label for="opd_global_settings_column_width">${i18n_message("ui_global_settings_column_width_rem_label")}</label><input class="opd_input opd_global_settings_column_width opd_column_settings_input_text" id="opd_global_settings_column_width" type="number" min="${COLUMN_WIDTH_MIN_REM}" max="${COLUMN_WIDTH_MAX_REM}"></div>
         <div class="opd_global_settings_row"><label for="opd_global_settings_auto_reload">${i18n_message("ui_settings_auto_reload_label")}</label><input class="opd_switch opd_global_settings_auto_reload" id="opd_global_settings_auto_reload" type="checkbox"></div>
         <div class="opd_global_settings_row"><label for="opd_global_settings_auto_reload_time">${i18n_message("ui_settings_auto_reload_interval_label")}</label><span><input class="opd_input opd_global_settings_auto_reload_time opd_column_settings_input_text" id="opd_global_settings_auto_reload_time" type="number" min="${AUTO_RELOAD_TIME_MIN_MS / 1000}" max="${AUTO_RELOAD_TIME_MAX_MS / 1000}">${i18n_message("ui_settings_seconds_suffix")}</span></div>
@@ -4974,6 +4982,7 @@ function run(settings){
         const top_visible_checkbox = overlay.querySelector(".opd_global_settings_top_visible");
         const view_mode_select = overlay.querySelector(".opd_global_settings_view_mode");
         const hide_rt_checkbox = overlay.querySelector(".opd_global_settings_hide_rt");
+        const media_viewer_popup_checkbox = overlay.querySelector(".opd_global_settings_media_viewer_popup");
         const column_width_input = overlay.querySelector(".opd_global_settings_column_width");
         const auto_reload_checkbox = overlay.querySelector(".opd_global_settings_auto_reload");
         const auto_reload_time_input = overlay.querySelector(".opd_global_settings_auto_reload_time");
@@ -4994,6 +5003,7 @@ function run(settings){
         top_visible_checkbox.checked = global_settings.top_visible;
         view_mode_select.value = global_settings.tw_view_mode;
         hide_rt_checkbox.checked = global_settings.hide_rt_tweet;
+        media_viewer_popup_checkbox.checked = global_settings.media_viewer_popup;
         column_width_input.value = String(global_settings.column_width);
         auto_reload_checkbox.checked = global_settings.auto_reload;
         auto_reload_time_input.value = String(global_settings.auto_reload_time / 1000);
@@ -5064,6 +5074,7 @@ function run(settings){
                 top_visible: top_visible_checkbox.checked,
                 tw_view_mode: view_mode_select.value,
                 hide_rt_tweet: hide_rt_checkbox.checked,
+                media_viewer_popup: media_viewer_popup_checkbox.checked,
                 column_width: column_width_value,
                 auto_reload: auto_reload_checkbox.checked,
                 auto_reload_time: auto_reload_time_ms,
@@ -5530,6 +5541,25 @@ function main_dsp(react_root){
 //  Firefox は mode: "disabled" を受け付けず lastError (Unsupported zoom settings) になる。これは想定内の失敗として warn だけで扱い、Firefox ではズーム無効化が効かない (ブラウザ標準ズームがデッキに掛かったまま残る) ため、この機能は Chromium 限定とする。
 //    解除の側も Firefox では getZoomSettings が常に "automatic" を返すため何も起きない。
 //
+//===== メディアビューワー (media viewer) =====
+//カラム内のポストの画像・動画を押したときに、カラム内で開く (X 本来の表示) 代わりに、デッキの画面にポップアップのビューワー (extensions/media_viewer/media_viewer.js の OpdExtMediaViewer) で拡大表示する。
+//全体設定 media_viewer_popup (boolean、既定 true) で有効 / 無効を切り替える。全体でひとつの値で、カラム側で上書きできる項目ではないため COLUMN_INHERITABLE_SETTINGS には入れない。
+//
+//対象: home / notification / explore (リスト・検索を含む) のすべてのカラム。カラム内でポスト単体を表示しているあいだも、同じ iframe の document のため対象になる。
+//
+//経路 (ヘルパー側のイベントの契約は extensions/media_viewer_block_helper.js の先頭コメント):
+//  1. reinit_column_extensions の ext_load (iframe の load ごと) が、カラム種別に依らず OpdMediaViewerBlocker を作り、Init(column_frame, global_settings.media_viewer_popup) でヘルパーを注入する。
+//     blocker は iframe 要素の opd_media_viewer_blocker に持ち (load のたびに新しい blocker で置き換える)、token は media_viewer_token へ加える。
+//     別オリジンのページなど中身を読めない document (contentDocument が null) の load では、opd_media_viewer_blocker を null にして注入しない
+//  2. 有効なヘルパーがメディアのクリックを止め、'opd_send_media_info' ({token, media_info, selected_index}) を親の document へ送る
+//  3. 親の opd_media_viewer_handler が、token が media_viewer_token のどれかと一致するときだけ OpdExtMediaViewer.Preview で表示する。
+//     表示中は column_auto_update_state.media_viewer.active を true にする (自動更新の停止条件。「自動更新」節)
+//設定の反映: 全体設定ダイアログの適用で、apply_global_settings_to_columns が各カラムの iframe 要素の opd_media_viewer_blocker へ SetEnabled(global_settings.media_viewer_popup) を呼ぶ。
+//  page world に登録したクリックのリスナーは content script から外せないため、注入の有無ではなく、ヘルパーが保持する有効 / 無効で切り替える (iframe を読み込み直さずに反映される)
+//無効のとき: ヘルパーはクリックに何もせず、メディアは X 本来の動作でカラム内に開く。
+//ヘルパーがメディアの情報を取れなかったとき (Twitter Card など) と、動画・GIF にビューワーが再生できる mp4 の URL が無いとき: クリックを止めず、X 本来の動作のままにする。
+//  ヘルパーはメディアの情報を React の Props / Fiber と Relay Store から読むため、X の DOM の変更で取れなくなることがある (そのときもカラム内に開く)
+//
 //===== 全体設定 (global settings) =====
 //全体設定はプロファイルごと (opd_profile_store[n].global_settings) に持つ既定設定で、
 //各カラムの設定値が null (= 全体設定に従う) になっている項目に適用される。
@@ -5538,9 +5568,10 @@ function main_dsp(react_root){
 //  opd_profile_store[n] = {
 //    name, profile: [column...],
 //    settings_schema_version: SETTINGS_SCHEMA_VERSION,
-//    global_settings: {banner, top_visible, tw_view_mode, hide_rt_tweet, column_width, auto_reload, auto_reload_time, auto_reload_keep_top, side_rack_position, side_rack_visible, text_scale_percent, ui_scale_percent, column_content_scale_percent}
+//    global_settings: {banner, top_visible, tw_view_mode, hide_rt_tweet, column_width, auto_reload, auto_reload_time, auto_reload_keep_top, side_rack_position, side_rack_visible, text_scale_percent, ui_scale_percent, column_content_scale_percent, media_viewer_popup}
 //  }
 //  auto_reload_keep_top (boolean、既定 true) は自動更新後の先頭保持 (「自動更新」節) の有効 / 無効。全体でひとつの値で、カラム側で上書きできる項目ではないため COLUMN_INHERITABLE_SETTINGS には入れない。
+//  media_viewer_popup (boolean、既定 true) はメディアのポップアップ表示 (「メディアビューワー」節) の有効 / 無効。全体でひとつの値で、COLUMN_INHERITABLE_SETTINGS には入れない。
 //  side_rack_visible (boolean、既定 true) はサイドラックの表示状態 (「サイドラック」節の表示切替)。サイドバーの切替ボタンで変え、全体設定ダイアログには出さない。COLUMN_INHERITABLE_SETTINGS には入れない。
 //  全体設定のキーは GLOBAL_SETTINGS_DEFAULT の項目と normalize_global_settings のキーごとの正規化行を一組で持つ。保存値に無い・型不正の値はその正規化行が既定値で埋めるため、キーの追加に SETTINGS_SCHEMA_VERSION の更新は要らない
 //  保存値の global_settings が GLOBAL_SETTINGS_DEFAULT に無いキーを持っていれば、normalize_profile_store が取り除く
@@ -5594,6 +5625,7 @@ function main_dsp(react_root){
 //  折りたたみ       ○     ○             ○
 //  先頭トグル       ○     -             ○
 //  更新ボタン       ○     ○             ○
+//  メディアのポップアップ表示 ○ ○       ○
 //
 //適用経路は 3 つに分ける:
 //  bind_column_events(column_div)        パネル・カラムバーのイベント登録 (data-opd_settings_initialized で二重登録を防ぐ)
@@ -5618,6 +5650,7 @@ const GLOBAL_SETTINGS_DEFAULT = Object.freeze({
     text_scale_percent: 100,
     ui_scale_percent: 100,
     column_content_scale_percent: 100,
+    media_viewer_popup: true,
 });
 //カラム幅の下限・上限 (rem) と自動更新間隔の下限・上限 (ms、上限は 24 時間)
 const COLUMN_WIDTH_MIN_REM = 12;
@@ -5729,6 +5762,7 @@ function normalize_global_settings(global_settings){
     if(to_display_scale_percent_or_null(normalized.text_scale_percent) === null) normalized.text_scale_percent = GLOBAL_SETTINGS_DEFAULT.text_scale_percent;
     if(to_display_scale_percent_or_null(normalized.ui_scale_percent) === null) normalized.ui_scale_percent = GLOBAL_SETTINGS_DEFAULT.ui_scale_percent;
     if(to_display_scale_percent_or_null(normalized.column_content_scale_percent) === null) normalized.column_content_scale_percent = GLOBAL_SETTINGS_DEFAULT.column_content_scale_percent;
+    if(to_boolean_or_null(normalized.media_viewer_popup) === null) normalized.media_viewer_popup = GLOBAL_SETTINGS_DEFAULT.media_viewer_popup;
     return normalized;
 }
 //既定プロファイルのカラム配列を新しく作って返す (呼び出しごとに別の配列・別のカラムオブジェクトになる)
