@@ -3834,6 +3834,10 @@ function run(settings){
         const column_type = column_div.getAttribute("opd_column_type");
 
         const ext_load = () => {
+            //前の document に注入した blocker は外す (新しい document に注入できなかったときに、前の document を参照し続けないため)
+            column_frame.opd_media_viewer_blocker = null;
+            //別オリジンのページなど、中身を読めない document には拡張を注入しない (次に X のページを読み込んだ load で注入する)
+            if(column_frame.contentDocument === null) return;
             //TODO:今後を見据えてカラム拡張を容易に組み込めるようにする
             if(column_type === "home" || column_type === "explore"){
                 const auto_reload = new OpdExtAutoReload();
@@ -5545,7 +5549,8 @@ function main_dsp(react_root){
 //
 //経路 (ヘルパー側のイベントの契約は extensions/media_viewer_block_helper.js の先頭コメント):
 //  1. reinit_column_extensions の ext_load (iframe の load ごと) が、カラム種別に依らず OpdMediaViewerBlocker を作り、Init(column_frame, global_settings.media_viewer_popup) でヘルパーを注入する。
-//     blocker は iframe 要素の opd_media_viewer_blocker に持ち (load のたびに新しい blocker で置き換える)、token は media_viewer_token へ加える
+//     blocker は iframe 要素の opd_media_viewer_blocker に持ち (load のたびに新しい blocker で置き換える)、token は media_viewer_token へ加える。
+//     別オリジンのページなど中身を読めない document (contentDocument が null) の load では、opd_media_viewer_blocker を null にして注入しない
 //  2. 有効なヘルパーがメディアのクリックを止め、'opd_send_media_info' ({token, media_info, selected_index}) を親の document へ送る
 //  3. 親の opd_media_viewer_handler が、token が media_viewer_token のどれかと一致するときだけ OpdExtMediaViewer.Preview で表示する。
 //     表示中は column_auto_update_state.media_viewer.active を true にする (自動更新の停止条件。「自動更新」節)

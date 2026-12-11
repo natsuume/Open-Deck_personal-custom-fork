@@ -95,9 +95,10 @@
         if(!media_details){
             //新クライアント向けのフォールバック
             //Fiberを走査して最寄りのポストのメディア一覧とクリックされたメディアを取得する
-            //DOM 要素が持つ Fiber は前回の描画の側 (alternate) のことがあるため、訪れる Fiber ごとに現在コミットされている側へ解決してから props を読む
+            //DOM 要素が持つ Fiber は前回の描画の側 (alternate) のことがあるため、props を読む Fiber は現在コミットされている側へ解決してから読む。
+            //解決は根までたどることがあるため、メディアかポストの props を持つ Fiber だけで行う (メディア以外のクリックで、訪れる Fiber ごとに解決しない)
             for(let fiber = get_props(img, "Fiber"); fiber; fiber = fiber.return){
-                fiber = get_current_fiber(fiber);
+                if (fiber.memoizedProps?.media || fiber.memoizedProps?.tweet) fiber = get_current_fiber(fiber);
                 selected_media_url ??= fiber.memoizedProps?.media?.media_url_https;
                 const media_entities = fiber.memoizedProps?.tweet?.media_entities2;
                 if(media_entities?.length){
