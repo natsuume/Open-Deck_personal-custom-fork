@@ -17,11 +17,15 @@
 //  画面の現在のカラム構成と全体設定をファイルにし、ダウンロードする。保存値は変えない。
 //読み込み (サイドバーの #profile_import):
 //  ファイルを選ぶ → 検証 → カラム構成を示して確認 → 表示中のプロファイルだけを置き換えて保存し、デッキを組み立て直す。
-//  ほかのプロファイルとプロファイル番号は変えない。検証に失敗した場合と確認をキャンセルした場合は、保存値も画面も変えない。
+//  ほかのプロファイルとプロファイル番号は変えない。検証か保存に失敗した場合と確認をキャンセルした場合は、保存値も画面も変えない。
+//  保存の直前に、保存済みのプロファイルがメモリ上の profile_store と違っていれば (別のタブが変更した場合)、その変更を消さないように中止する。
+//  読み込みの後に、前から開いていた別のタブが保存すると、そのタブの古い内容で上書きされる。これはプロファイルの保存・削除と共通の制限。
 //  古い settings_schema_version と範囲外の設定値は、起動時と同じ normalize_profile_store で補正する。
 //デッキ内で処理するのは、カラムの操作のたびに column_settings_save がメモリ上の profile_store 全体を保存し、別ウィンドウから書いた保存値を上書きするため。
 const PROFILE_FILE_FORMAT = "open-deck-profile";
 const PROFILE_FILE_FORMAT_VERSION = 1;
+//書き出したファイルに現れるカラム種別。画面を構成する種別 (前の 3 つ) と、内容を表示する種別 (後の 3 つ)
+const PROFILE_FILE_COLUMN_TYPES = ["dsp_column", "main_bar_empty_column", "empty_column", "home", "notification", "explore"];
 //プロファイル 1 件をファイルの中身 (JSON 文字列) にする
 //profile: opd_profile_store の 1 要素、extension_version: 拡張の version、exported_date: 書き出した日時 (Date)
 function build_profile_file_text(profile, extension_version, exported_date){
@@ -54,7 +58,7 @@ function is_safe_column_path(path){
 }
 //ファイルのカラム 1 件が、保存形式のカラムとして読める形か
 function is_valid_profile_file_column(column){
-    if(!is_plain_object(column) || typeof column.type !== "string") return false;
+    if(!is_plain_object(column) || !PROFILE_FILE_COLUMN_TYPES.includes(column.type)) return false;
     const column_title = column.column_save_title ?? "";
     return typeof column_title === "string" && is_safe_column_path(column.column_save_path);
 }
@@ -65,7 +69,7 @@ function is_plain_object(value){
 //file_text: ファイルの中身、supported_schema_version: この拡張が扱える settings_schema_version の上限
 //戻り値: 成功なら {profile, error_message_name: null}、失敗なら {profile: null, error_message_name: 表示するメッセージの名前}
 //  msg_profile_import_newer_file   format_version か settings_schema_version が、この拡張の扱える版より新しい
-//  msg_profile_import_invalid_file それ以外の不正 (JSON でない・format が違う・カラムの形が違う・受け入れられないパスがある)
+//  msg_profile_import_invalid_file それ以外の不正 (JSON でない・format が違う・カラムの形か種別が違う・受け入れられないパスがある)
 //取り出したプロファイルの設定値の範囲は検証しない (呼び出し側が normalize_profile_store に通す)
 function parse_profile_file_text(file_text, supported_schema_version){
     const invalid_result = {profile: null, error_message_name: "msg_profile_import_invalid_file"};

@@ -335,6 +335,8 @@ function run(settings){
     //現在のプロファイルの全体設定。run() の呼び出し元 (init 内の 2 箇所とプロファイル切替) は
     //{column_settings, global_settings} の形で、読み込むプロファイルの global_settings を必ず渡す
     let global_settings = clone_global_settings(settings.global_settings);
+    //ファイルから読み込んだプロファイルを保存しているあいだ true。置き換え前のカラム構成を column_settings_save が書き戻すのを止める
+    let is_replacing_profile = false;
     let profile_list_html;
     let profile_list_btn_html = "";
     //プロファイルリスト初期化
@@ -1969,7 +1971,7 @@ function run(settings){
     let ins_html = document.createElement("div");
     ins_html.id = "opd_main_element";
     ins_html.style = "position: fixed;z-index: 999999;top:0;width: 100%;height: 100%;display: flex;flex-direction: row;overflow: hidden;";
-    let side_bar = `<section class="dsp_column" id="opd_sidebar"><div draggable="false" class="dsp_column_draggable_false" opd_column_type="dsp_column" opd_column_width="%column_width_num%"><div class="main_bar_functions"><div class="opd_ui_logo_parent" title="${i18n_message("ui_sidebar_logo_title", [manifest.version])}"><div class="opd_ui_logo"></div><span class="opd_version_span">${manifest.version}</span></div><hr><div class="opd_debug_menu"><span>${i18n_message("ui_debug_menu_label")}</span><input type="button" class="opd_btn" id="init_settings" value="${i18n_message("ui_button_init_settings")}" /><input type="button" class="opd_btn" id="profile_load_save" value="${i18n_message("ui_button_profile_loader")}" /><input type="button" class="opd_btn" id="dnr_reload" value="${i18n_message("ui_button_dnr_reload")}" /><input type="button" class="opd_btn" id="ext_reload" value="${i18n_message("ui_button_ext_reload")}" /></div><div id="api_limit_status">${i18n_message("ui_button_api_label")}</div><hr><div class="dsp_btn_parent" id="open_post_form" tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false" title="${i18n_message("ui_open_post_form_title")}"><div class="dsp_btn_post_form_img"></div></div><hr><div class="dsp_btn_parent" id="manage_columns" tabindex="0" role="button" aria-haspopup="dialog" title="${i18n_message("ui_manage_columns_title")}"><div class="dsp_btn_manage_columns_img"></div></div><div class="dsp_btn_parent" id="toggle_side_rack" tabindex="0" role="button" aria-controls="side_rack_element" aria-expanded="true" title="${i18n_message("ui_side_rack_hide_title")}" aria-label="${i18n_message("ui_side_rack_hide_title")}"><div class="dsp_btn_side_rack_img"></div></div><hr><div class="dsp_btn_parent" id="global_settings" tabindex="0" role="button" title="${i18n_message("ui_global_settings_title")}"><div class="dsp_btn_global_settings_img"></div></div><hr><div class="dsp_btn_parent" title="${i18n_message("ui_profile_save_title")}" id="profile_save"><div class="dsp_btn_profile_add_img"></div></div><div class="dsp_btn_parent" title="${i18n_message("ui_profile_delete_title")}" id="profile_delete"><div class="dsp_btn_profile_delete_img"></div></div><div class="dsp_btn_parent" id="profile_export" tabindex="0" role="button" title="${i18n_message("ui_profile_export_title")}" aria-label="${i18n_message("ui_profile_export_title")}"><div class="dsp_btn_profile_export_img"></div></div><div class="dsp_btn_parent" id="profile_import" tabindex="0" role="button" title="${i18n_message("ui_profile_import_title")}" aria-label="${i18n_message("ui_profile_import_title")}"><div class="dsp_btn_profile_import_img"></div></div><input type="file" id="profile_import_input" accept=".json,application/json" style="display: none;">${profile_list_html}</div></div></section><section draggable="false" class="dsp_column_draggable_false dsp_column"><div opd_column_type="main_bar_empty_column" id="main_bar_empty_column"></div></section>`;
+    let side_bar = `<section class="dsp_column" id="opd_sidebar"><div draggable="false" class="dsp_column_draggable_false" opd_column_type="dsp_column" opd_column_width="%column_width_num%"><div class="main_bar_functions"><div class="opd_ui_logo_parent" title="${i18n_message("ui_sidebar_logo_title", [manifest.version])}"><div class="opd_ui_logo"></div><span class="opd_version_span">${manifest.version}</span></div><hr><div class="opd_debug_menu"><span>${i18n_message("ui_debug_menu_label")}</span><input type="button" class="opd_btn" id="init_settings" value="${i18n_message("ui_button_init_settings")}" /><input type="button" class="opd_btn" id="profile_load_save" value="${i18n_message("ui_button_profile_loader")}" /><input type="button" class="opd_btn" id="dnr_reload" value="${i18n_message("ui_button_dnr_reload")}" /><input type="button" class="opd_btn" id="ext_reload" value="${i18n_message("ui_button_ext_reload")}" /></div><div id="api_limit_status">${i18n_message("ui_button_api_label")}</div><hr><div class="dsp_btn_parent" id="open_post_form" tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false" title="${i18n_message("ui_open_post_form_title")}"><div class="dsp_btn_post_form_img"></div></div><hr><div class="dsp_btn_parent" id="manage_columns" tabindex="0" role="button" aria-haspopup="dialog" title="${i18n_message("ui_manage_columns_title")}"><div class="dsp_btn_manage_columns_img"></div></div><div class="dsp_btn_parent" id="toggle_side_rack" tabindex="0" role="button" aria-controls="side_rack_element" aria-expanded="true" title="${i18n_message("ui_side_rack_hide_title")}" aria-label="${i18n_message("ui_side_rack_hide_title")}"><div class="dsp_btn_side_rack_img"></div></div><hr><div class="dsp_btn_parent" id="global_settings" tabindex="0" role="button" title="${i18n_message("ui_global_settings_title")}"><div class="dsp_btn_global_settings_img"></div></div><hr><div class="dsp_btn_parent" title="${i18n_message("ui_profile_save_title")}" id="profile_save"><div class="dsp_btn_profile_add_img"></div></div><div class="dsp_btn_parent" title="${i18n_message("ui_profile_delete_title")}" id="profile_delete"><div class="dsp_btn_profile_delete_img"></div></div><div class="dsp_btn_parent" id="profile_export" tabindex="0" role="button" title="${i18n_message("ui_profile_export_title")}" aria-label="${i18n_message("ui_profile_export_title")}"><div class="dsp_btn_profile_export_img"></div></div><div class="dsp_btn_parent" id="profile_import" tabindex="0" role="button" title="${i18n_message("ui_profile_import_title")}" aria-label="${i18n_message("ui_profile_import_title")}"><div class="dsp_btn_profile_import_img"></div></div>${profile_list_html}</div></div></section><section draggable="false" class="dsp_column_draggable_false dsp_column"><div opd_column_type="main_bar_empty_column" id="main_bar_empty_column"></div></section>`;
     let main_column_html = ``;
     let side_column_html = ``;
     //カラム配列の empty_column より後をサイドラックへ振り分けるための検出状態
@@ -3852,9 +3854,7 @@ function run(settings){
         const download_link = document.createElement("a");
         download_link.href = file_url;
         download_link.download = build_profile_file_name(last_load_profile, exported_date);
-        document.body.appendChild(download_link);
         download_link.click();
-        download_link.remove();
         //ダウンロードの開始前に URL を無効にしないよう、時間を置いて解放する
         setTimeout(() => URL.revokeObjectURL(file_url), 60000);
     }
@@ -3875,17 +3875,46 @@ function run(settings){
         }
         normalize_profile_store([profile]);
         if(!(await show_confirm_dialog(i18n_message("msg_profile_import_confirm", [last_load_profile, describe_profile_columns(profile.profile)])))) return;
+        //保存に成功してから画面を置き換える。失敗したときは、保存値も画面も置き換え前のまま残す
+        const next_profile_store = profile_store.with(last_load_profile, profile);
+        let error_name = null;
+        is_replacing_profile = true;
+        try{
+            if(await is_profile_store_changed_elsewhere()){
+                error_name = "msg_profile_import_conflict";
+            }else{
+                await write_local_storage({'opd_profile_store': JSON.stringify(next_profile_store)});
+            }
+        }catch(error){
+            console.warn("profile import save failed->", error);
+            error_name = "msg_profile_import_save_failed";
+        }
+        if(error_name !== null){
+            is_replacing_profile = false;
+            await show_alert_dialog(i18n_message(error_name));
+            return;
+        }
         teardown_deck();
-        profile_store[last_load_profile] = profile;
-        chrome.storage.local.set({'opd_profile_store': JSON.stringify(profile_store)}, function () {
-            if(!chrome.runtime.lastError) return;
-            console.warn("profile import save failed->", chrome.runtime.lastError.message);
-            show_alert_dialog(i18n_message("msg_profile_import_save_failed"));
-        });
+        profile_store = next_profile_store;
         run({column_settings: profile.profile, global_settings: profile.global_settings});
     }
+    //保存済みのプロファイルが、このタブのメモリ上の profile_store と違うか (別のタブがプロファイルを追加・変更・削除した場合に true)
+    //保存値を配列として読めないときは、残すべき変更が無いため false を返す
+    async function is_profile_store_changed_elsewhere(){
+        const {opd_profile_store: stored_text} = await read_local_storage("opd_profile_store");
+        let stored_profiles;
+        try{
+            stored_profiles = JSON.parse(stored_text);
+        }catch(error){
+            return false;
+        }
+        return Array.isArray(stored_profiles) && JSON.stringify(stored_profiles) !== JSON.stringify(profile_store);
+    }
     //プロファイル書き出しボタン・読み込みボタン。ボタンとして振る舞わせるため、Enter と Space でも動かす
-    const profile_import_input = document.getElementById("profile_import_input");
+    //ファイル選択欄は DOM に置かない。カラムの iframe はこのページと同じ x.com のため、DOM に置くと X のスクリプトから選んだファイルを読める
+    const profile_import_input = document.createElement("input");
+    profile_import_input.type = "file";
+    profile_import_input.accept = ".json,application/json";
     const profile_file_buttons = [
         {element: document.getElementById("profile_export"), on_press: export_current_profile},
         {element: document.getElementById("profile_import"), on_press: () => profile_import_input.click()},
@@ -5194,6 +5223,7 @@ function run(settings){
     //collapsed と auto_reload_force_top は、カラム div の属性 (opd_column_collapsed / opd_auto_reload_force_top) が "true" のときだけ true にする (属性が無い構造用カラムは false)
     //save_object には global_settings と settings_schema_version (= SETTINGS_SCHEMA_VERSION) も含める。プロファイル保存ボタンで新規追加する save_object も同じ 2 つを含める
     function column_settings_save(mode, profile_num){
+        if(is_replacing_profile && mode !== "profile_out") return;
         let settings_array = {
             column_settings:[],
             version:manifest.version
@@ -6382,6 +6412,18 @@ function watch_load_column(column_frames, max_retries = 5){
         retry_timers.forEach(timer => clearTimeout(timer));
         retry_timers.length = 0;
     };
+}
+//chrome.storage.local の読み書きを Promise で待つ。失敗したら lastError の内容で reject する
+//Firefox の Manifest V2 では chrome.* の API が Promise を返さないため、callback を Promise で包む
+function read_local_storage(key){
+    return new Promise((resolve, reject) => {
+        chrome.storage.local.get(key, (value) => chrome.runtime.lastError ? reject(new Error(chrome.runtime.lastError.message)) : resolve(value));
+    });
+}
+function write_local_storage(items){
+    return new Promise((resolve, reject) => {
+        chrome.storage.local.set(items, () => chrome.runtime.lastError ? reject(new Error(chrome.runtime.lastError.message)) : resolve());
+    });
 }
 //設定初期化
 //初期設定の構築。既定プロファイルは create_default_profile() で作る

@@ -489,6 +489,9 @@
     "message": "The file could not be opened.\nYour profile was not changed."
   },
   "msg_profile_import_save_failed": {
-    "message": "The imported profile could not be saved.\nReloading the page restores the previous state."
+    "message": "The imported profile could not be saved.\nYour profile was not changed."
+  },
+  "msg_profile_import_conflict": {
+    "message": "The import was canceled because profiles were changed in another tab.\nClose the other Open-Deck tabs, reload this page, then import the file again."
   }
 }
