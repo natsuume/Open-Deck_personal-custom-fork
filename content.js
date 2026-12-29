@@ -1304,7 +1304,10 @@ function run(settings){
     .opd_message_dialog{
         width: 26rem;
     }
+    /*本文が長いときは本文だけをスクロールし、ボタンを常に見えるようにする*/
     .opd_message_dialog_body{
+        min-height: 0;
+        overflow-y: auto;
         margin: 0;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
@@ -2189,7 +2192,7 @@ function run(settings){
                     preload_desc_array.push(i18n_message("msg_profile_desc_notification_column", [preload_desc_count]));
                     break;
                 case "explore":
-                    preload_desc_array.push(i18n_message("msg_profile_desc_explore_column", [preload_desc_count, preload_array[preload_index].column_save_title]));
+                    preload_desc_array.push(i18n_message("msg_profile_desc_explore_column", [preload_desc_count, preload_array[preload_index].column_save_title ?? ""]));
                     break;
                 case "misskey":
                     preload_desc_array.push(i18n_message("msg_profile_desc_misskey_column"));
@@ -3889,8 +3892,9 @@ function run(settings){
             return;
         }
         normalize_profile_store([profile]);
+        const confirm_message = i18n_message("msg_profile_import_confirm", [last_load_profile, describe_profile_columns(profile.profile)]);
         is_replacing_profile = true;
-        if(!(await show_confirm_dialog(i18n_message("msg_profile_import_confirm", [last_load_profile, describe_profile_columns(profile.profile)])))){
+        if(!(await show_confirm_dialog(confirm_message))){
             resume_column_settings_save();
             return;
         }
@@ -3948,9 +3952,14 @@ function run(settings){
     const profile_import_input = document.createElement("input");
     profile_import_input.type = "file";
     profile_import_input.accept = ".json,application/json";
+    const profile_import_button = document.getElementById("profile_import");
+    //ファイルを選んでから読み込みが終わるまで true。このあいだは次のファイルを受け付けない
+    let is_importing_profile = false;
     const profile_file_buttons = [
         {element: document.getElementById("profile_export"), on_press: export_current_profile},
-        {element: document.getElementById("profile_import"), on_press: () => profile_import_input.click()},
+        {element: profile_import_button, on_press: () => {
+            if(!is_importing_profile) profile_import_input.click();
+        }},
     ];
     for(const {element, on_press} of profile_file_buttons){
         element.addEventListener("click", on_press);
@@ -3961,12 +3970,20 @@ function run(settings){
             on_press();
         });
     }
-    profile_import_input.addEventListener("change", function(){
+    profile_import_input.addEventListener("change", async function(){
         const file = profile_import_input.files[0];
         if(file === undefined) return;
-        import_profile_file(file);
         //同じファイルを続けて選んでも change が起きるように、選択を空に戻す
         profile_import_input.value = "";
+        if(is_importing_profile) return;
+        is_importing_profile = true;
+        profile_import_button.setAttribute("aria-disabled", "true");
+        try{
+            await import_profile_file(file);
+        }finally{
+            is_importing_profile = false;
+            profile_import_button.removeAttribute("aria-disabled");
+        }
     });
     //カラム拡張機能の初期化(カラム拡張機能の追加はここで行います)
     function reinit_column_extensions(column_div){
@@ -5047,8 +5064,7 @@ function run(settings){
                 input.focus();
                 input.select();
             }else{
-                //本文が長いときに、ボタンまでスクロールして本文の先頭が隠れないようにする
-                ok_btn.focus({preventScroll: true});
+                ok_btn.focus();
             }
         });
     }
