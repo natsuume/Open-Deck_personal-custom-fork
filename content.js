@@ -5005,6 +5005,8 @@ function run(settings){
             let is_overlay_mouseup = false;
 
             body.textContent = message;
+            //本文がスクロールするときは、キーボードだけでも最後まで読めるようにフォーカスの移動先に加える
+            if(body.scrollHeight > body.clientHeight) body.tabIndex = 0;
             if(input !== null) input.value = default_value;
 
             //ダイアログを閉じ、背景の inert を解除してフォーカスを戻し、result で解決する
