@@ -2212,6 +2212,8 @@ function run(settings){
         teardown_post_form_popover();
         side_rack_resize_observer.disconnect();
         document.querySelector("#opd_main_element").remove();
+        //開いていたメッセージダイアログも一緒に取り除かれるため、数を戻す (残すと自動更新が止まったままになる)
+        column_auto_update_state.message_dialog.open_count = 0;
     }
     //プロファイルリスト切替イベント作成関数
     function create_profile_list_btn(){
@@ -3878,6 +3880,9 @@ function run(settings){
         //保存に成功してから画面を置き換える。失敗したときは、保存値も画面も置き換え前のまま残す
         const next_profile_store = profile_store.with(last_load_profile, profile);
         let error_name = null;
+        //保存が終わるまで、プロファイルの切り替えなどの操作を受け付けない
+        const main_element = document.getElementById("opd_main_element");
+        main_element.inert = true;
         is_replacing_profile = true;
         try{
             if(await is_profile_store_changed_elsewhere()){
@@ -3891,6 +3896,7 @@ function run(settings){
         }
         if(error_name !== null){
             is_replacing_profile = false;
+            main_element.inert = false;
             await show_alert_dialog(i18n_message(error_name));
             return;
         }
