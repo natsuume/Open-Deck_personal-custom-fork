@@ -469,5 +469,26 @@
   },
   "msg_global_settings_invalid_scale": {
     "message": "表示サイズは50以上200以下の整数で入力してください"
+  },
+  "ui_profile_export_title": {
+    "message": "表示中のプロファイルをファイルに書き出す"
+  },
+  "ui_profile_import_title": {
+    "message": "ファイルからプロファイルを読み込む"
+  },
+  "msg_profile_import_confirm": {
+    "message": "表示中のプロファイル「$1」を、ファイルの内容に置き換えますか?\n現在のカラム構成と設定は失われます。残す場合は、キャンセルして先に書き出してください。\n読み込むカラム構成\n$2"
+  },
+  "msg_profile_import_invalid_file": {
+    "message": "Open-Deckのプロファイルとして読み込めないファイルです。\nプロファイルは変更していません。"
+  },
+  "msg_profile_import_newer_file": {
+    "message": "新しいバージョンのOpen-Deckで書き出されたファイルです。\nこのPCのOpen-Deckを更新してから読み込んでください。"
+  },
+  "msg_profile_import_read_failed": {
+    "message": "ファイルを開けませんでした。\nプロファイルは変更していません。"
+  },
+  "msg_profile_import_save_failed": {
+    "message": "読み込んだプロファイルを保存できませんでした。\n再読み込みすると、読み込む前の状態に戻ります。"
   }
 }

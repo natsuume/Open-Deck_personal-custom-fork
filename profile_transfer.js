@@ -25,16 +25,41 @@ const PROFILE_FILE_FORMAT_VERSION = 1;
 //プロファイル 1 件をファイルの中身 (JSON 文字列) にする
 //profile: opd_profile_store の 1 要素、extension_version: 拡張の version、exported_date: 書き出した日時 (Date)
 function build_profile_file_text(profile, extension_version, exported_date){
-    return "";
+    return JSON.stringify({
+        format: PROFILE_FILE_FORMAT,
+        format_version: PROFILE_FILE_FORMAT_VERSION,
+        extension_version: extension_version,
+        exported_at: exported_date.toISOString(),
+        profile: profile,
+    }, null, 2);
 }
 //書き出すファイルの名前を作る。形式は open-deck-profile-P<番号>-<YYYYMMDD>-<HHMMSS>.json (日時は端末の現地時刻)
 function build_profile_file_name(profile_number, exported_date){
-    return "";
+    const to_two_digits = (value) => String(value).padStart(2, "0");
+    const date_text = `${exported_date.getFullYear()}${to_two_digits(exported_date.getMonth() + 1)}${to_two_digits(exported_date.getDate())}`;
+    const time_text = `${to_two_digits(exported_date.getHours())}${to_two_digits(exported_date.getMinutes())}${to_two_digits(exported_date.getSeconds())}`;
+    return `open-deck-profile-P${profile_number}-${date_text}-${time_text}.json`;
 }
 //カラムが開くパスとして受け入れられるか。空文字か、https://x.com の中に収まる "/" 始まりのパスだけを受け入れる
 //カラムの iframe は "https://x.com" + パス を開くため、"@example.com/" や "//example.com" を通すと別のサイトを開きうる
 function is_safe_column_path(path){
-    return false;
+    if(path === "") return true;
+    if(typeof path !== "string" || !path.startsWith("/")) return false;
+    try{
+        //副見出しの戻るボタンなどはパスを URL として解決するため、"//" 始まりや、解釈時に消える制御文字を挟んだものも別のサイトとして弾く
+        return new URL(path, "https://x.com").origin === "https://x.com";
+    }catch(error){
+        return false;
+    }
+}
+//ファイルのカラム 1 件が、保存形式のカラムとして読める形か
+function is_valid_profile_file_column(column){
+    if(!is_plain_object(column) || typeof column.type !== "string") return false;
+    const column_title = column.column_save_title ?? "";
+    return typeof column_title === "string" && is_safe_column_path(column.column_save_path);
+}
+function is_plain_object(value){
+    return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 //ファイルの中身を検証し、プロファイル 1 件を取り出す
 //file_text: ファイルの中身、supported_schema_version: この拡張が扱える settings_schema_version の上限
@@ -43,5 +68,31 @@ function is_safe_column_path(path){
 //  msg_profile_import_invalid_file それ以外の不正 (JSON でない・format が違う・カラムの形が違う・受け入れられないパスがある)
 //取り出したプロファイルの設定値の範囲は検証しない (呼び出し側が normalize_profile_store に通す)
 function parse_profile_file_text(file_text, supported_schema_version){
-    return {profile: null, error_message_name: "msg_profile_import_invalid_file"};
+    const invalid_result = {profile: null, error_message_name: "msg_profile_import_invalid_file"};
+    const newer_result = {profile: null, error_message_name: "msg_profile_import_newer_file"};
+    let file_data;
+    try{
+        file_data = JSON.parse(file_text);
+    }catch(error){
+        return invalid_result;
+    }
+    if(!is_plain_object(file_data) || file_data.format !== PROFILE_FILE_FORMAT) return invalid_result;
+    if(!Number.isInteger(file_data.format_version) || file_data.format_version < 1) return invalid_result;
+    if(file_data.format_version > PROFILE_FILE_FORMAT_VERSION) return newer_result;
+
+    const profile = file_data.profile;
+    if(!is_plain_object(profile) || !Number.isInteger(profile.settings_schema_version)) return invalid_result;
+    if(profile.settings_schema_version > supported_schema_version) return newer_result;
+    if(!is_plain_object(profile.global_settings)) return invalid_result;
+    if(!Array.isArray(profile.profile) || !profile.profile.every(is_valid_profile_file_column)) return invalid_result;
+
+    return {
+        profile: {
+            name: typeof profile.name === "string" ? profile.name : "user_profile",
+            profile: profile.profile,
+            settings_schema_version: profile.settings_schema_version,
+            global_settings: profile.global_settings,
+        },
+        error_message_name: null,
+    };
 }

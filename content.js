@@ -123,6 +123,8 @@ const ui_icon_define = {
     add_list_column:"icon/list_column.svg",
     profile_save:"icon/profile_save.svg",
     profile_delete:"icon/profile_delete.svg",
+    profile_export:"icon/profile_export.svg",
+    profile_import:"icon/profile_import.svg",
     text_review:"icon/text_review.svg",
     forward:"icon/forward.svg",
     next:"icon/next.svg",
@@ -458,6 +460,8 @@ function run(settings){
     .dsp_btn_global_settings_img{ --opd-icon: url(${chrome.runtime.getURL(ui_icon_define.column_settings)}); }
     .dsp_btn_profile_add_img{ --opd-icon: url(${chrome.runtime.getURL(ui_icon_define.profile_save)}); }
     .dsp_btn_profile_delete_img{ --opd-icon: url(${chrome.runtime.getURL(ui_icon_define.profile_delete)}); }
+    .dsp_btn_profile_export_img{ --opd-icon: url(${chrome.runtime.getURL(ui_icon_define.profile_export)}); }
+    .dsp_btn_profile_import_img{ --opd-icon: url(${chrome.runtime.getURL(ui_icon_define.profile_import)}); }
     .dsp_column_move_icon{ --opd-icon: url(${chrome.runtime.getURL(ui_icon_define.column_move)}); }
     .dsp_column_settings_btn{ --opd-icon: url(${chrome.runtime.getURL(ui_icon_define.column_settings)}); }
     .dsp_column_reload_btn{ --opd-icon: url(${chrome.runtime.getURL(ui_icon_define.column_reload)}); }
@@ -1965,7 +1969,7 @@ function run(settings){
     let ins_html = document.createElement("div");
     ins_html.id = "opd_main_element";
     ins_html.style = "position: fixed;z-index: 999999;top:0;width: 100%;height: 100%;display: flex;flex-direction: row;overflow: hidden;";
-    let side_bar = `<section class="dsp_column" id="opd_sidebar"><div draggable="false" class="dsp_column_draggable_false" opd_column_type="dsp_column" opd_column_width="%column_width_num%"><div class="main_bar_functions"><div class="opd_ui_logo_parent" title="${i18n_message("ui_sidebar_logo_title", [manifest.version])}"><div class="opd_ui_logo"></div><span class="opd_version_span">${manifest.version}</span></div><hr><div class="opd_debug_menu"><span>${i18n_message("ui_debug_menu_label")}</span><input type="button" class="opd_btn" id="init_settings" value="${i18n_message("ui_button_init_settings")}" /><input type="button" class="opd_btn" id="profile_load_save" value="${i18n_message("ui_button_profile_loader")}" /><input type="button" class="opd_btn" id="dnr_reload" value="${i18n_message("ui_button_dnr_reload")}" /><input type="button" class="opd_btn" id="ext_reload" value="${i18n_message("ui_button_ext_reload")}" /></div><div id="api_limit_status">${i18n_message("ui_button_api_label")}</div><hr><div class="dsp_btn_parent" id="open_post_form" tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false" title="${i18n_message("ui_open_post_form_title")}"><div class="dsp_btn_post_form_img"></div></div><hr><div class="dsp_btn_parent" id="manage_columns" tabindex="0" role="button" aria-haspopup="dialog" title="${i18n_message("ui_manage_columns_title")}"><div class="dsp_btn_manage_columns_img"></div></div><div class="dsp_btn_parent" id="toggle_side_rack" tabindex="0" role="button" aria-controls="side_rack_element" aria-expanded="true" title="${i18n_message("ui_side_rack_hide_title")}" aria-label="${i18n_message("ui_side_rack_hide_title")}"><div class="dsp_btn_side_rack_img"></div></div><hr><div class="dsp_btn_parent" id="global_settings" tabindex="0" role="button" title="${i18n_message("ui_global_settings_title")}"><div class="dsp_btn_global_settings_img"></div></div><hr><div class="dsp_btn_parent" title="${i18n_message("ui_profile_save_title")}" id="profile_save"><div class="dsp_btn_profile_add_img"></div></div><div class="dsp_btn_parent" title="${i18n_message("ui_profile_delete_title")}" id="profile_delete"><div class="dsp_btn_profile_delete_img"></div></div>${profile_list_html}</div></div></section><section draggable="false" class="dsp_column_draggable_false dsp_column"><div opd_column_type="main_bar_empty_column" id="main_bar_empty_column"></div></section>`;
+    let side_bar = `<section class="dsp_column" id="opd_sidebar"><div draggable="false" class="dsp_column_draggable_false" opd_column_type="dsp_column" opd_column_width="%column_width_num%"><div class="main_bar_functions"><div class="opd_ui_logo_parent" title="${i18n_message("ui_sidebar_logo_title", [manifest.version])}"><div class="opd_ui_logo"></div><span class="opd_version_span">${manifest.version}</span></div><hr><div class="opd_debug_menu"><span>${i18n_message("ui_debug_menu_label")}</span><input type="button" class="opd_btn" id="init_settings" value="${i18n_message("ui_button_init_settings")}" /><input type="button" class="opd_btn" id="profile_load_save" value="${i18n_message("ui_button_profile_loader")}" /><input type="button" class="opd_btn" id="dnr_reload" value="${i18n_message("ui_button_dnr_reload")}" /><input type="button" class="opd_btn" id="ext_reload" value="${i18n_message("ui_button_ext_reload")}" /></div><div id="api_limit_status">${i18n_message("ui_button_api_label")}</div><hr><div class="dsp_btn_parent" id="open_post_form" tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false" title="${i18n_message("ui_open_post_form_title")}"><div class="dsp_btn_post_form_img"></div></div><hr><div class="dsp_btn_parent" id="manage_columns" tabindex="0" role="button" aria-haspopup="dialog" title="${i18n_message("ui_manage_columns_title")}"><div class="dsp_btn_manage_columns_img"></div></div><div class="dsp_btn_parent" id="toggle_side_rack" tabindex="0" role="button" aria-controls="side_rack_element" aria-expanded="true" title="${i18n_message("ui_side_rack_hide_title")}" aria-label="${i18n_message("ui_side_rack_hide_title")}"><div class="dsp_btn_side_rack_img"></div></div><hr><div class="dsp_btn_parent" id="global_settings" tabindex="0" role="button" title="${i18n_message("ui_global_settings_title")}"><div class="dsp_btn_global_settings_img"></div></div><hr><div class="dsp_btn_parent" title="${i18n_message("ui_profile_save_title")}" id="profile_save"><div class="dsp_btn_profile_add_img"></div></div><div class="dsp_btn_parent" title="${i18n_message("ui_profile_delete_title")}" id="profile_delete"><div class="dsp_btn_profile_delete_img"></div></div><div class="dsp_btn_parent" id="profile_export" tabindex="0" role="button" title="${i18n_message("ui_profile_export_title")}" aria-label="${i18n_message("ui_profile_export_title")}"><div class="dsp_btn_profile_export_img"></div></div><div class="dsp_btn_parent" id="profile_import" tabindex="0" role="button" title="${i18n_message("ui_profile_import_title")}" aria-label="${i18n_message("ui_profile_import_title")}"><div class="dsp_btn_profile_import_img"></div></div><input type="file" id="profile_import_input" accept=".json,application/json" style="display: none;">${profile_list_html}</div></div></section><section draggable="false" class="dsp_column_draggable_false dsp_column"><div opd_column_type="main_bar_empty_column" id="main_bar_empty_column"></div></section>`;
     let main_column_html = ``;
     let side_column_html = ``;
     //カラム配列の empty_column より後をサイドラックへ振り分けるための検出状態
@@ -2154,6 +2158,59 @@ function run(settings){
         if(!global_settings.side_rack_visible) return;
         get_rack_columns("side").forEach((section) => reload_stale_column(section.querySelector("div[opd_column_type]")));
     }
+    //プロファイルのカラム構成を、確認ダイアログに出す説明文 (1 カラム 1 行) にする
+    function describe_profile_columns(preload_array){
+        let preload_desc_array = new Array(); 
+        let preload_desc_count = 0;
+        for (let preload_index = 0; preload_index < preload_array.length; preload_index++) {
+            switch (preload_array[preload_index].type) {
+                case "dsp_column":
+                    preload_desc_count = 0;
+                    break;
+                case "main_bar_empty_column":
+                    preload_desc_count = 0;
+                    break;
+                case "empty_column":
+                    preload_desc_array.push(i18n_message("msg_profile_desc_main_rack_end"));
+                    preload_desc_count = 0;
+                    break;
+                //post は復元されないカラム種別なので、説明にも番号にも含めない
+                case "post":
+                    continue;
+                case "home":
+                    preload_desc_array.push(i18n_message("msg_profile_desc_timeline_column", [preload_desc_count]));
+                    break;
+                case "notification":
+                    preload_desc_array.push(i18n_message("msg_profile_desc_notification_column", [preload_desc_count]));
+                    break;
+                case "explore":
+                    preload_desc_array.push(i18n_message("msg_profile_desc_explore_column", [preload_desc_count, preload_array[preload_index].column_save_title]));
+                    break;
+                case "misskey":
+                    preload_desc_array.push(i18n_message("msg_profile_desc_misskey_column"));
+                    break;
+                case "bsky":
+                    preload_desc_array.push(i18n_message("msg_profile_desc_bluesky_column"));
+                    break;
+                default:
+                    preload_desc_count = 0;
+                    break;
+            }
+            preload_desc_count += 1;
+        }
+        return preload_desc_array.join("\n");
+    }
+    //デッキの表示を取り除く。別の構成で run() を呼び直す直前に使う
+    function teardown_deck(){
+        //表示中のカラムの自動更新を止め、ポストフォームのポップオーバーの資源を解放する
+        get_settings_target_columns().forEach((column_div) => {
+            stop_column_auto_reload(column_div);
+            cancel_column_title_timers(column_div);
+        });
+        teardown_post_form_popover();
+        side_rack_resize_observer.disconnect();
+        document.querySelector("#opd_main_element").remove();
+    }
     //プロファイルリスト切替イベント作成関数
     function create_profile_list_btn(){
         //プロファイルリスト切替イベント初期化
@@ -2161,54 +2218,8 @@ function run(settings){
             document.querySelector(`#userProfile-${index}`).addEventListener("click",async function(){
                 //console.log(profile_store[index].profile)
                 const preload_array = profile_store[index].profile;
-                let preload_desc_array = new Array(); 
-                let preload_desc_count = 0;
-                for (let preload_index = 0; preload_index < preload_array.length; preload_index++) {
-                    switch (preload_array[preload_index].type) {
-                        case "dsp_column":
-                            preload_desc_count = 0;
-                            break;
-                        case "main_bar_empty_column":
-                            preload_desc_count = 0;
-                            break;
-                        case "empty_column":
-                            preload_desc_array.push(i18n_message("msg_profile_desc_main_rack_end"));
-                            preload_desc_count = 0;
-                            break;
-                        //post は復元されないカラム種別なので、説明にも番号にも含めない
-                        case "post":
-                            continue;
-                        case "home":
-                            preload_desc_array.push(i18n_message("msg_profile_desc_timeline_column", [preload_desc_count]));
-                            break;
-                        case "notification":
-                            preload_desc_array.push(i18n_message("msg_profile_desc_notification_column", [preload_desc_count]));
-                            break;
-                        case "explore":
-                            preload_desc_array.push(i18n_message("msg_profile_desc_explore_column", [preload_desc_count, preload_array[preload_index].column_save_title]));
-                            break;
-                        case "misskey":
-                            preload_desc_array.push(i18n_message("msg_profile_desc_misskey_column"));
-                            break;
-                        case "bsky":
-                            preload_desc_array.push(i18n_message("msg_profile_desc_bluesky_column"));
-                            break;
-                        default:
-                            preload_desc_count = 0;
-                            break;
-                    }
-                    preload_desc_count += 1;
-                }
-                //console.log(preload_desc_array)
-                if(!(await show_confirm_dialog(`${i18n_message("msg_profile_load_confirm", [index, preload_desc_array.join("\n")])}`))) return;
-                //切り替え前のカラムの自動更新を止め、ポストフォームのポップオーバーの資源を解放する
-                get_settings_target_columns().forEach((column_div) => {
-                    stop_column_auto_reload(column_div);
-                    cancel_column_title_timers(column_div);
-                });
-                teardown_post_form_popover();
-                side_rack_resize_observer.disconnect();
-                document.querySelector("#opd_main_element").remove();
+                if(!(await show_confirm_dialog(`${i18n_message("msg_profile_load_confirm", [index, describe_profile_columns(preload_array)])}`))) return;
+                teardown_deck();
                 last_load_profile = index;
                 chrome.storage.local.get("opd_settings", function(value){
                     let load_setting = JSON.parse(value.opd_settings);
@@ -3826,6 +3837,74 @@ function run(settings){
         }else{
             await show_alert_dialog(i18n_message("msg_profile_delete_current_alert"));
         }
+    });
+    //表示中のプロファイルをファイルに書き出す (契約は profile_transfer.js)
+    function export_current_profile(){
+        const current_settings = column_settings_save("profile_out");
+        const exported_date = new Date();
+        const file_text = build_profile_file_text({
+            name: profile_store[last_load_profile].name,
+            profile: current_settings.column_settings,
+            settings_schema_version: SETTINGS_SCHEMA_VERSION,
+            global_settings: current_settings.global_settings,
+        }, manifest.version, exported_date);
+        const file_url = URL.createObjectURL(new Blob([file_text], {type: "application/json"}));
+        const download_link = document.createElement("a");
+        download_link.href = file_url;
+        download_link.download = build_profile_file_name(last_load_profile, exported_date);
+        document.body.appendChild(download_link);
+        download_link.click();
+        download_link.remove();
+        //ダウンロードの開始前に URL を無効にしないよう、時間を置いて解放する
+        setTimeout(() => URL.revokeObjectURL(file_url), 60000);
+    }
+    //選ばれたファイルを検証し、確認のうえで表示中のプロファイルを置き換える (契約は profile_transfer.js)
+    async function import_profile_file(file){
+        let file_text;
+        try{
+            file_text = await file.text();
+        }catch(error){
+            console.warn("profile file read failed->", error);
+            await show_alert_dialog(i18n_message("msg_profile_import_read_failed"));
+            return;
+        }
+        const {profile, error_message_name} = parse_profile_file_text(file_text, SETTINGS_SCHEMA_VERSION);
+        if(profile === null){
+            await show_alert_dialog(i18n_message(error_message_name));
+            return;
+        }
+        normalize_profile_store([profile]);
+        if(!(await show_confirm_dialog(i18n_message("msg_profile_import_confirm", [last_load_profile, describe_profile_columns(profile.profile)])))) return;
+        teardown_deck();
+        profile_store[last_load_profile] = profile;
+        chrome.storage.local.set({'opd_profile_store': JSON.stringify(profile_store)}, function () {
+            if(!chrome.runtime.lastError) return;
+            console.warn("profile import save failed->", chrome.runtime.lastError.message);
+            show_alert_dialog(i18n_message("msg_profile_import_save_failed"));
+        });
+        run({column_settings: profile.profile, global_settings: profile.global_settings});
+    }
+    //プロファイル書き出しボタン・読み込みボタン。ボタンとして振る舞わせるため、Enter と Space でも動かす
+    const profile_import_input = document.getElementById("profile_import_input");
+    const profile_file_buttons = [
+        {element: document.getElementById("profile_export"), on_press: export_current_profile},
+        {element: document.getElementById("profile_import"), on_press: () => profile_import_input.click()},
+    ];
+    for(const {element, on_press} of profile_file_buttons){
+        element.addEventListener("click", on_press);
+        element.addEventListener("keydown", function(event){
+            if(event.repeat) return;
+            if(event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            on_press();
+        });
+    }
+    profile_import_input.addEventListener("change", function(){
+        const file = profile_import_input.files[0];
+        if(file === undefined) return;
+        import_profile_file(file);
+        //同じファイルを続けて選んでも change が起きるように、選択を空に戻す
+        profile_import_input.value = "";
     });
     //カラム拡張機能の初期化(カラム拡張機能の追加はここで行います)
     function reinit_column_extensions(column_div){
