@@ -2216,6 +2216,8 @@ function run(settings){
         main_element.querySelectorAll(".opd_message_dialog").forEach((dialog) => {
             (dialog.querySelector(".opd_message_dialog_cancel_btn") ?? dialog.querySelector(".opd_message_dialog_ok_btn")).click();
         });
+        //全体設定・カラム管理のダイアログは、オーバーレイが外されたことを MutationObserver で検知して後始末する。デッキごと外すと検知できないため、先に外す
+        main_element.querySelectorAll(":scope > .opd_dialog_overlay").forEach((overlay) => overlay.remove());
         main_element.remove();
     }
     //プロファイルリスト切替イベント作成関数
@@ -3903,9 +3905,12 @@ function run(settings){
             error_name = "msg_profile_import_save_failed";
         }
         if(error_name !== null){
-            is_replacing_profile = false;
             main_element.inert = false;
+            //別のタブの変更を検知したときは、このタブの古い profile_store を書き戻さないよう、保存を止めたまま再読み込みする
+            const is_conflict = error_name === "msg_profile_import_conflict";
+            if(!is_conflict) is_replacing_profile = false;
             await show_alert_dialog(i18n_message(error_name));
+            if(is_conflict) location.reload();
             return;
         }
         teardown_deck();
