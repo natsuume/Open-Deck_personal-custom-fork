@@ -1,6 +1,6 @@
 {
   "name": "Open-Deck",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "manifest_version": 2,
   "description": "The OpenSource Deck",
   "default_locale": "ja",
@@ -43,6 +43,8 @@
     "icon/list_column.svg",
     "icon/profile_save.svg",
     "icon/profile_delete.svg",
+    "icon/profile_export.svg",
+    "icon/profile_import.svg",
     "icon/forward.svg",
     "icon/next.svg",
     "icon/download.svg",
@@ -69,6 +71,7 @@
       "matches": ["https://twitter.com/*", "https://x.com/*"],
       "js": [
         "load_stopper.js",
+        "profile_transfer.js",
         "content.js",
         "extensions/text_review.js",
         "extensions/auto_reload.js",

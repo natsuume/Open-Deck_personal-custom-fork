@@ -469,5 +469,32 @@
   },
   "msg_global_settings_invalid_scale": {
     "message": "Enter a display size between 50 and 200 as an integer"
+  },
+  "ui_profile_export_title": {
+    "message": "Export the current profile to a file"
+  },
+  "ui_profile_import_title": {
+    "message": "Import a profile from a file"
+  },
+  "msg_profile_import_confirm": {
+    "message": "Replace the current profile \"$1\" with the contents of the file?\nThe current column layout and settings will be lost. To keep them, cancel and export them first.\nColumn layout to import\n$2"
+  },
+  "msg_profile_import_invalid_file": {
+    "message": "This file cannot be read as an Open-Deck profile.\nYour profile was not changed."
+  },
+  "msg_profile_import_newer_file": {
+    "message": "This file was exported from a newer version of Open-Deck.\nUpdate Open-Deck on this PC, then import it again."
+  },
+  "msg_profile_import_read_failed": {
+    "message": "The file could not be opened.\nYour profile was not changed."
+  },
+  "msg_profile_import_save_failed": {
+    "message": "The imported profile could not be saved.\nYour profile was not changed."
+  },
+  "msg_profile_import_conflict": {
+    "message": "The import was canceled because profiles were changed in another tab.\nPress OK to reload this page. Close the other Open-Deck tabs, then import the file again."
+  },
+  "msg_profile_import_switched": {
+    "message": "The import was canceled because the profile was switched while the file was being read.\nImport the file again."
   }
 }
