@@ -3873,6 +3873,11 @@ function run(settings){
             await show_alert_dialog(i18n_message("msg_profile_import_read_failed"));
             return;
         }
+        //ファイルを読んでいるあいだにプロファイルが切り替わっていたら、置き換える対象が変わっているため中止する (ins_html は、この run() が作ったデッキ)
+        if(!ins_html.isConnected){
+            await show_alert_dialog(i18n_message("msg_profile_import_switched"));
+            return;
+        }
         const {profile, error_message_name} = parse_profile_file_text(file_text, SETTINGS_SCHEMA_VERSION);
         if(profile === null){
             await show_alert_dialog(i18n_message(error_message_name));

@@ -493,5 +493,8 @@
   },
   "msg_profile_import_conflict": {
     "message": "The import was canceled because profiles were changed in another tab.\nClose the other Open-Deck tabs, reload this page, then import the file again."
+  },
+  "msg_profile_import_switched": {
+    "message": "The import was canceled because the profile was switched while the file was being read.\nImport the file again."
   }
 }
