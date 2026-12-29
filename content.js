@@ -2211,9 +2211,12 @@ function run(settings){
         });
         teardown_post_form_popover();
         side_rack_resize_observer.disconnect();
-        document.querySelector("#opd_main_element").remove();
-        //開いていたメッセージダイアログも一緒に取り除かれるため、数を戻す (残すと自動更新が止まったままになる)
-        column_auto_update_state.message_dialog.open_count = 0;
+        const main_element = document.getElementById("opd_main_element");
+        //開いているメッセージダイアログはキャンセル (alert は OK) で閉じ、キー操作の登録と open_count を片付ける。残すと自動更新が止まったままになる
+        main_element.querySelectorAll(".opd_message_dialog").forEach((dialog) => {
+            (dialog.querySelector(".opd_message_dialog_cancel_btn") ?? dialog.querySelector(".opd_message_dialog_ok_btn")).click();
+        });
+        main_element.remove();
     }
     //プロファイルリスト切替イベント作成関数
     function create_profile_list_btn(){
