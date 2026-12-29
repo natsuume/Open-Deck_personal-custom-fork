@@ -1,0 +1,47 @@
+//===== プロファイルのファイル書き出し・読み込み =====
+//表示中のプロファイル 1 件を JSON ファイルに書き出し、別の PC の Open-Deck で読み込むための処理。
+//このファイルは、ファイルの中身の組み立てと検証だけを行う (DOM・chrome.storage は扱わない)。
+//ボタン・ダイアログ・保存は content.js の run() が担う。content.js より先に読み込む。
+//
+//ファイル形式 (UTF-8 の JSON):
+//  {
+//    format: "open-deck-profile",
+//    format_version: 1,
+//    extension_version: string,     // 書き出した拡張の version (調査用。読み込み時は使わない)
+//    exported_at: string,           // 書き出した日時 (ISO 8601。読み込み時は使わない)
+//    profile: {name, profile: [column...], settings_schema_version, global_settings}   // opd_profile_store の 1 要素と同じ形
+//  }
+//  全体設定はプロファイルに含まれる。API の残り回数・ハッシュタグの保存値・ほかのプロファイルは含めない。
+//
+//書き出し (サイドバーの #profile_export):
+//  画面の現在のカラム構成と全体設定をファイルにし、ダウンロードする。保存値は変えない。
+//読み込み (サイドバーの #profile_import):
+//  ファイルを選ぶ → 検証 → カラム構成を示して確認 → 表示中のプロファイルだけを置き換えて保存し、デッキを組み立て直す。
+//  ほかのプロファイルとプロファイル番号は変えない。検証に失敗した場合と確認をキャンセルした場合は、保存値も画面も変えない。
+//  古い settings_schema_version と範囲外の設定値は、起動時と同じ normalize_profile_store で補正する。
+//デッキ内で処理するのは、カラムの操作のたびに column_settings_save がメモリ上の profile_store 全体を保存し、別ウィンドウから書いた保存値を上書きするため。
+const PROFILE_FILE_FORMAT = "open-deck-profile";
+const PROFILE_FILE_FORMAT_VERSION = 1;
+//プロファイル 1 件をファイルの中身 (JSON 文字列) にする
+//profile: opd_profile_store の 1 要素、extension_version: 拡張の version、exported_date: 書き出した日時 (Date)
+function build_profile_file_text(profile, extension_version, exported_date){
+    return "";
+}
+//書き出すファイルの名前を作る。形式は open-deck-profile-P<番号>-<YYYYMMDD>-<HHMMSS>.json (日時は端末の現地時刻)
+function build_profile_file_name(profile_number, exported_date){
+    return "";
+}
+//カラムが開くパスとして受け入れられるか。空文字か、https://x.com の中に収まる "/" 始まりのパスだけを受け入れる
+//カラムの iframe は "https://x.com" + パス を開くため、"@example.com/" や "//example.com" を通すと別のサイトを開きうる
+function is_safe_column_path(path){
+    return false;
+}
+//ファイルの中身を検証し、プロファイル 1 件を取り出す
+//file_text: ファイルの中身、supported_schema_version: この拡張が扱える settings_schema_version の上限
+//戻り値: 成功なら {profile, error_message_name: null}、失敗なら {profile: null, error_message_name: 表示するメッセージの名前}
+//  msg_profile_import_newer_file   format_version か settings_schema_version が、この拡張の扱える版より新しい
+//  msg_profile_import_invalid_file それ以外の不正 (JSON でない・format が違う・カラムの形が違う・受け入れられないパスがある)
+//取り出したプロファイルの設定値の範囲は検証しない (呼び出し側が normalize_profile_store に通す)
+function parse_profile_file_text(file_text, supported_schema_version){
+    return {profile: null, error_message_name: "msg_profile_import_invalid_file"};
+}
