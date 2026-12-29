@@ -335,8 +335,11 @@ function run(settings){
     //現在のプロファイルの全体設定。run() の呼び出し元 (init 内の 2 箇所とプロファイル切替) は
     //{column_settings, global_settings} の形で、読み込むプロファイルの global_settings を必ず渡す
     let global_settings = clone_global_settings(settings.global_settings);
-    //ファイルから読み込んだプロファイルを保存しているあいだ true。置き換え前のカラム構成を column_settings_save が書き戻すのを止める
+    //ファイルからの読み込みを確認し始めてから終わるまで true。このあいだ column_settings_save は保存を保留する
+    //(保存済みのプロファイルとの照合の前に別のタブの変更を消したり、読み込んだ内容を置き換え前のカラム構成で上書きしたりしないため)
     let is_replacing_profile = false;
+    //保留した保存があるか。読み込みをやめたときに resume_column_settings_save が保存する
+    let is_settings_save_postponed = false;
     let profile_list_html;
     let profile_list_btn_html = "";
     //プロファイルリスト初期化
@@ -3886,14 +3889,18 @@ function run(settings){
             return;
         }
         normalize_profile_store([profile]);
-        if(!(await show_confirm_dialog(i18n_message("msg_profile_import_confirm", [last_load_profile, describe_profile_columns(profile.profile)])))) return;
+        is_replacing_profile = true;
+        if(!(await show_confirm_dialog(i18n_message("msg_profile_import_confirm", [last_load_profile, describe_profile_columns(profile.profile)])))){
+            resume_column_settings_save();
+            return;
+        }
         //保存に成功してから画面を置き換える。失敗したときは、保存値も画面も置き換え前のまま残す
-        const next_profile_store = profile_store.with(last_load_profile, profile);
+        const next_profile_store = [...profile_store];
+        next_profile_store[last_load_profile] = profile;
         let error_name = null;
         //保存が終わるまで、プロファイルの切り替えなどの操作を受け付けない
         const main_element = document.getElementById("opd_main_element");
         main_element.inert = true;
-        is_replacing_profile = true;
         try{
             if(await is_profile_store_changed_elsewhere()){
                 error_name = "msg_profile_import_conflict";
@@ -3908,7 +3915,7 @@ function run(settings){
             main_element.inert = false;
             //別のタブの変更を検知したときは、このタブの古い profile_store を書き戻さないよう、保存を止めたまま再読み込みする
             const is_conflict = error_name === "msg_profile_import_conflict";
-            if(!is_conflict) is_replacing_profile = false;
+            if(!is_conflict) resume_column_settings_save();
             await show_alert_dialog(i18n_message(error_name));
             if(is_conflict) location.reload();
             return;
@@ -3916,6 +3923,13 @@ function run(settings){
         teardown_deck();
         profile_store = next_profile_store;
         run({column_settings: profile.profile, global_settings: profile.global_settings});
+    }
+    //読み込みをやめたときに保存の保留を解き、保留していた保存があれば現在のカラム構成を保存する
+    function resume_column_settings_save(){
+        is_replacing_profile = false;
+        if(!is_settings_save_postponed) return;
+        is_settings_save_postponed = false;
+        column_settings_save("", last_load_profile);
     }
     //保存済みのプロファイルが、このタブのメモリ上の profile_store と違うか (別のタブがプロファイルを追加・変更・削除した場合に true)
     //保存値を配列として読めないときは、残すべき変更が無いため false を返す
@@ -5033,7 +5047,8 @@ function run(settings){
                 input.focus();
                 input.select();
             }else{
-                ok_btn.focus();
+                //本文が長いときに、ボタンまでスクロールして本文の先頭が隠れないようにする
+                ok_btn.focus({preventScroll: true});
             }
         });
     }
@@ -5242,7 +5257,10 @@ function run(settings){
     //collapsed と auto_reload_force_top は、カラム div の属性 (opd_column_collapsed / opd_auto_reload_force_top) が "true" のときだけ true にする (属性が無い構造用カラムは false)
     //save_object には global_settings と settings_schema_version (= SETTINGS_SCHEMA_VERSION) も含める。プロファイル保存ボタンで新規追加する save_object も同じ 2 つを含める
     function column_settings_save(mode, profile_num){
-        if(is_replacing_profile && mode !== "profile_out") return;
+        if(is_replacing_profile && mode !== "profile_out"){
+            is_settings_save_postponed = true;
+            return;
+        }
         let settings_array = {
             column_settings:[],
             version:manifest.version
