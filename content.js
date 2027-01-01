@@ -5839,19 +5839,24 @@ const OBSOLETE_COLUMN_SAVE_KEYS = Object.freeze(["column_pinned_path", "column_p
 //X の Web クライアントは、要素を data-testid で特定できる旧 DOM (React Native Web 構成) から、data-testid をほとんど持たない新 DOM (Tailwind 構成) へ切り替わった (2026-12 時点、リスト系ページで確認)
 //ほかのページや段階的な切り替えで旧 DOM が来る場合に備え、iframe 内へ注入する CSS は隠す対象ごとに旧 DOM 向けと新 DOM 向けのセレクタを併記する (来ていない DOM 向けの規則はどの要素にも一致しない)
 //新 DOM 向けのセレクタは、表示言語で変わる aria-label や生成される class ではなく、data 属性・リンク先・要素の並びを手がかりにする
-//新 DOM の左ナビ: メニューとポストボタンを包む [data-rail-overflow] の親要素が、ロゴ・メニュー・アカウントメニューを持つ左ナビ本体。iframe の幅が 640px 未満のときは X 自身が隠す
+//新 DOM の左ナビ: メニューとポストボタンを包む [data-rail-overflow] の親要素が、ロゴ・メニュー・アカウントメニューを持つ左ナビ本体。iframe の幅が 512px 未満のときは X 自身が隠し、代わりに下端のフッターメニューを出す
 const X_WEB_LEFT_NAV_HIDDEN_CSS = `div:has(> [data-rail-overflow]){display:none}`;
+//新 DOM の狭幅用フッターメニュー: [data-bottom-bar] がメニュー本体で、親要素はメニューと投稿ボタンだけを包む
+//X は幅 512px 未満のとき、フッターの高さ分の余白を --x-bottom-bar-* でほかの要素にも付けるため、幅 512px 以上のときと同じ 0 に戻す
+const X_WEB_BOTTOM_BAR_HIDDEN_CSS = `div:has(> [data-bottom-bar]){display:none}:root{--x-bottom-bar-offset:0px !important;--x-bottom-bar-clearance:0px !important}`;
 //新 DOM のページ見出し: [data-top-chrome] が戻る矢印・ページ名・共有ボタンなどを持つ sticky なヘッダー (狭幅用と通常幅用の 2 行を含む)
-//リスト系ページでは、見出しの下のタイムライン (section[aria-labelledby]) の直前にリストの情報欄 (バナー画像・リスト名・所有者・メンバー数・編集ボタン) が並ぶ。
-//旧 DOM の cellInnerDiv の規則がリストの情報欄を隠すのに合わせ、タイムラインの直前の要素のうち、リストのフォロワー一覧へのリンクを持つものを隠す
-const X_WEB_TOP_CHROME_HIDDEN_CSS = `[data-top-chrome]{display:none}main div:has(+ section[aria-labelledby]):has(a[href^="/i/lists/"][href$="/subscribers"]){display:none}`;
+//リスト系ページでは、見出しの下にリストの情報欄 (バナー画像・リスト名・所有者・メンバー数・編集ボタン) が並ぶ。旧 DOM の cellInnerDiv の規則がリストの情報欄を隠すのに合わせ、新 DOM でも隠す
+//情報欄の位置は、タイムライン (section[aria-labelledby]) の直前から、タイムラインの中の投稿一覧 (ul) の前へ変わった (2027-01 時点)。両方の位置に対応する規則を並べる
+//  直前にある場合: タイムラインの直前の要素のうち、リストのフォロワー一覧へのリンクを持つもの
+//  中にある場合: 情報欄 > 文字の欄 > 人数の行 > フォロワー一覧へのリンク、という入れ子の最も外側の要素。投稿一覧を含む祖先は、リンクまでの深さが違うため一致しない
+const X_WEB_TOP_CHROME_HIDDEN_CSS = `[data-top-chrome]{display:none}main div:has(+ section[aria-labelledby]):has(a[href^="/i/lists/"][href$="/subscribers"]){display:none}main section[aria-labelledby] div:has(> div > div > a[href^="/i/lists/"][href$="/subscribers"]){display:none}`;
 //iframe 内へ注入する CSS の正本 (初回 load・再 load・設定変更のどの経路でも同じ文字列を使う)
 //トップ非表示ではリスト系ページの見出し (リスト名) も他のページと同じく隠す。リスト名はカラム見出しに出す
 //カラム (top_hidden / top_hidden_home) では X のヘッダーを戻る矢印 (app-bar-back) ごと隠す。ポスト表示から一覧へ戻る操作は副見出しの戻るボタンが担う
 //ポストフォーム (top_hidden_post_form) だけはヘッダーを画面下に寄せて戻る矢印を残す。下書き一覧 (/unsent) から composer へ戻るために使い、矢印を出すパスの切り替えは文章校正拡張 (extensions/text_review.js) が行う
 //top_hidden_post_form はまだ旧 DOM 向けの規則だけを持つ (新 DOM の composer と下書き一覧の構造を確認できていないため)
 const COLUMN_IFRAME_CSS = Object.freeze({
-    banner_hidden: `header[role="banner"]{display:none}${X_WEB_LEFT_NAV_HIDDEN_CSS}`,
+    banner_hidden: `header[role="banner"]{display:none}${X_WEB_LEFT_NAV_HIDDEN_CSS}${X_WEB_BOTTOM_BAR_HIDDEN_CSS}`,
     top_hidden: `div[data-testid="primaryColumn"]>[tabindex="0"][aria-label]>div:nth-child(1){visibility: hidden; height: 0;}div[data-testid="cellInnerDiv"]:has(button[aria-describedby], div[data-testid="UserAvatar-Container-unknown"]):not(:has(article[tabindex="-1"])){display:none;}${X_WEB_TOP_CHROME_HIDDEN_CSS}`,
     top_hidden_home: `div[data-testid="primaryColumn"]>[tabindex="0"][aria-label]>div:nth-child(1){visibility: hidden; height: 0;} div[role="progressbar"] + div{display:none;}div[data-testid="cellInnerDiv"]:has(button[aria-describedby], div[data-testid="UserAvatar-Container-unknown"]):not(:has(article[tabindex="-1"])){display:none;}${X_WEB_TOP_CHROME_HIDDEN_CSS}`,
     top_hidden_post_form: `div[data-testid="primaryColumn"]>[tabindex="0"][aria-label]>div:nth-child(1){visibility: hidden; height: 0;top: calc(100vh - 60px);position: sticky;backdrop-filter: blur(0px) !important;}[data-testid="app-bar-back"]{visibility: visible; filter: none;}div[data-testid="cellInnerDiv"]:has(button[aria-describedby], div[data-testid="UserAvatar-Container-unknown"]):not(:has(article[tabindex="-1"])){display:none;}`,
